@@ -86,4 +86,4 @@ In development, in no fixed order and with no dates:
 
 ## Credits
 
-Tanzanite is built on the work of others. [Cobalt](https://github.com/sbsmnt/bluebox-cobalt-mod) by [sbsmnt](https://github.com/sbsmnt) was a starting point; parts of Cobalt come from [BlueLex](https://github.com/lexnels/bluelex-bluebox-euro) by lexnels; Phones AUTO cue is by [Milan Wulf](https://github.com/milanwulf). Pads view follows the blackbox's design and was written from a behaviour description, without copying blackbox code. Full credits and notices: [NOTICE](NOTICE.md).
+Tanzanite is built on the work of others. [Cobalt](https://github.com/sbsmnt/bluebox-cobalt-mod) by [sbsmnt](https://github.com/sbsmnt) was a starting point; parts of Cobalt come from [BlueLex](https://github.com/lexnels/bluelex-bluebox-euro) by lexnels; Phones AUTO cue is by  [Milan Wulf](https://github.com/milanwulf). Pads view follows the blackbox's design and was written from a behaviour description, without copying blackbox code. Full credits and notices: [NOTICE](NOTICE.md).
