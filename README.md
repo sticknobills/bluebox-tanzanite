@@ -46,6 +46,7 @@ Tanzanite adds a 16-pad clip launcher, recorder and looper to the bluebox, imita
 **Look**
 
 * Tanzanite comes with a terracotta accent. The patcher offers two themes: Tanzanite default, and Bluebox default with the stock colours. Custom colours are coming later.
+
 Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 
 ## Install
