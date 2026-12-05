@@ -54,8 +54,8 @@ click('solo');check(run('mode')==='single'&&run('view')==='solo'&&elements.gridV
 elements.modeGrid.onclick();elements.modeSingle.onclick();check(elements.gridView.innerHTML===''&&!elements.singleView.hidden,'single mode restores the large screen');
 check(/<button id="themeImport" class="ghost" type="button">Import<\/button><input id="themeFile"[^>]* hidden/.test(html),'Import is a ghost button like Reset and Export; the file input is hidden');
 let picked=0;elements.themeFile.click=()=>picked++;elements.themeImport.onclick();check(picked===1,'Import button opens the file picker');
-show('track');elements.compare.onpointerdown({});check(elements.blueboxScreen.innerHTML.includes('#9455fa')&&!elements.blueboxScreen.innerHTML.includes(vivid.accent),'hold-to-compare shows stock colours');
-elements.compare.onpointerup();check(!elements.blueboxScreen.innerHTML.includes('#9455fa'),'releasing compare returns to the chosen theme');
+show('track');elements.compare.onpointerdown({});check(elements.blueboxScreen.innerHTML.includes('#c8643c')&&!elements.blueboxScreen.innerHTML.includes(vivid.accent),'hold-to-compare shows stock colours');
+elements.compare.onpointerup();check(!elements.blueboxScreen.innerHTML.includes('#c8643c'),'releasing compare returns to the chosen theme');
 check(run("displayColor('#010203','rgb565')")==='#000000','low-level RGB values can collapse to black in RGB565 approximation');
 check(run("displayColor('#ff0000','rgb555')")==='#ff0000','full-intensity red stays red in RGB555 approximation');
 check(run("displayColor('#123456','rgb888')")==='#123456','RGB888 preview preserves exact input RGB');

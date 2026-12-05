@@ -214,7 +214,7 @@ def load_palette(u):call(u,0x081004d4,0x0814d230,0x30000000,0x300000ec)
 a=machine(stock);b=machine();load_palette(a);load_palette(b)
 for index in range(34):
  old=call(a,0x08101064,DISP,index);new=call(b,0x08101064,DISP,index)
- check(new==(0xff9455fa if index in [4,32] else old),'actual stock palette getter: '+str(index)+(' is requested purple' if index in [4,32] else ' unchanged'))
+ check(new==(0xffc8643c if index in [4,32] else old),'actual stock palette getter: '+str(index)+(' is the Tanzanite accent' if index in [4,32] else ' unchanged'))
 check([i for i in range(0xec) if a.mem_read(0x30000000+i,1)!=b.mem_read(0x30000000+i,1)]==[16,17,18,128,129,130],'startup .data differs only in two accent RGB triplets; alpha and pointers preserved')
 # Execute the actual selected-row renderer and stock rectangle/palette path.
 # Only final display-hardware fill and generic child iteration are stubbed.
@@ -229,7 +229,7 @@ def row_color(image,selected):
  stub(u,0x0813a1f8,lambda u:None)
  call(u,0x0813d3a8,row,context,clip)
  return seen
-check(row_color(stock,1)==[0xffff6af3] and row_color(patched,1)==[0xff9455fa],'real selected-row render path uses purple instead of pink')
+check(row_color(stock,1)==[0xffff6af3] and row_color(patched,1)==[0xffc8643c],'real selected-row render path uses the Tanzanite accent instead of pink')
 check(row_color(stock,0)==row_color(patched,0)==[0xff141414],'real unselected-row background is unchanged')
 check(patched[0xf9790:0xf9792]==bytes.fromhex('8023'),'clock label narrowed to 128 pixels for two separate indicators')
 # The CPU audio payload is preserved; saturation extends the GR wrapper.
