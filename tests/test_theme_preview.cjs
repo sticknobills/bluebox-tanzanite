@@ -64,22 +64,13 @@ run("applyTheme({background:'#141414',text:'#141414',button_idle:'#141414',slot1
 elements.knobHex.value='#fff';elements.knobHex.oninput();check(elements.knobHex.ariaInvalid==='true'&&elements.contrast.textContent.includes('complete #RRGGBB'),'invalid hex is explained beside retained valid preview');
 check(!/<(?:script|link|iframe)[^>]+(?:src|href)\s*=\s*"(?!data:)/i.test(html)&&!html.includes('fetch('),'preview introduces no remote assets or network requests');
 check(html.includes('<title>Tanzanite patcher</title>')&&html.includes('<h1>Tanzanite patcher</h1>')&&!/Theme Studio|slot finder|not seen|experimental/i.test(html.replace(/<script>[\s\S]*<\/script>/,'')),'page is titled Tanzanite patcher and carries no finder or experimental wording');
-check(/<div class="toolbar"><label>Preset <select id="themePreset">[\s\S]*?<\/select><\/label><\/div>\n<div class="toolbar actions"><button id="themeReset"[^>]*>Reset<\/button><button id="themeExport"[^>]*>Export<\/button><button id="themeImport"/.test(html),'Reset, Export and Import sit in a row under the preset selector');
+check(/<select id="themePreset"><option value="Default">Tanzanite default<\/option><option value="Factory default">Bluebox default<\/option><\/select>/.test(html)&&html.includes('Custom colours: coming soon.')&&/<div hidden><!--[^>]*-->\n<div class="studio">/.test(html),'Theme offers Tanzanite default and Bluebox default only; the colour editor is hidden (alpha 1)');
 check(/<details class="contrast"><summary>Contrast check<\/summary><small id="contrast">/.test(html),'contrast report is collapsible');
-check(html.includes('max-width:1500px')&&!html.includes('class="badge'),'page is up to 1500px wide with no status badges');
+check(html.includes('max-width:860px')&&!html.includes('class="badge'),'page is up to 860px wide with no status badges');
 let picks=0;elements.file.click=()=>picks++;elements.dropzone.onclick();check(picks===1,'clicking the dropzone opens the firmware picker');
 let prevented=0;const ev={preventDefault:()=>prevented++,dataTransfer:{files:[{name:'BLUEBOX.BIN',size:2097152}]}};elements.dropzone.ondragover(ev);elements.dropzone.ondrop(ev);
 check(prevented===2&&elements.file.files[0].name==='BLUEBOX.BIN'&&elements.fileName.textContent==='BLUEBOX.BIN · 2.00 MB','dropping a firmware file selects it and shows its name');
-// Scenes & MIDI guide under Generate: every topic renders a themed device screen.
-check(html.indexOf('id="guide"')>html.indexOf('id="go"'),'Scenes and MIDI guide sits under Generate');
-const gclick=(attr,v)=>elements.guide.onclick({target:{closest:s=>s==='[data-'+attr+']'?{dataset:attr==='g-topic'?{gTopic:v}:{gSet:v}}:null}});
-for(const t of run('GUIDE_TOPICS.map(x=>x[0])')){gclick('g-topic',t);const svg=elements.guideScreen.innerHTML,body=elements.guideBody.innerHTML;
- check(svg.includes('<rect')&&!svg.includes('undefined')&&!svg.includes('NaN')&&!body.includes('undefined')&&body.length>200&&elements.guideTabs.innerHTML.includes('data-g-topic="'+t+'" aria-pressed="true"'),'guide topic '+t+' renders its text and screen');
- check([...svg.matchAll(/data-k="([^"]+)"/g)].flatMap(x=>x[1].split(' ')).every(k=>manifest.theme.fields.some(f=>f.key===k)),'guide screen '+t+' uses theme colours only');}
-elements.previewDepth.value='rgb888';run('applyTheme('+JSON.stringify(vivid)+')');gclick('g-topic','scenes');check(elements.guideScreen.innerHTML.includes(vivid.accent),'guide screens follow the chosen theme');
-gclick('g-topic','sync');gclick('g-set','sync:3');check(elements.guideScreen.innerHTML.includes('Map CC Sync: MIDI Out')&&elements.guideBody.innerHTML.includes('class="gnode lit"><rect x="350" y="115"')&&!elements.guideBody.innerHTML.includes('class="gnode lit"><rect x="350" y="15"'),'Map CC Sync MIDI Out: screen row and diagram light MIDI Out only');
-gclick('g-topic','clock');gclick('g-set','clk:1');check(elements.guideScreen.innerHTML.includes('CLOCK SRC: USB-B > USB-A > MIDI IN'),'Clock Src USB shows the USB-first band');
-gclick('g-topic','recall');elements.guide.oninput({target:{id:'gPc',value:'7'}});check(run('G.pc')===7&&elements.guideScreen.innerHTML.includes('SCENE 8'),'Program Change 7 recalls scene 8 on the guide screen');
+check(!html.includes('id="guide"'),'no scenes and MIDI guide on the page (alpha 1)');
 const docs=path.join(root,'docs','index.html');check(fs.existsSync(docs)&&fs.readFileSync(docs,'utf8')===html&&fs.existsSync(path.join(root,'docs','.nojekyll')),'GitHub Pages copy in docs/ matches the patcher page');
 console.log(n+' page-preview mapping, navigation, compare, quantization and input-feedback checks passed. Full browser layout is not verified here.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
