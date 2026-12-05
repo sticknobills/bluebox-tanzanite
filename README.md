@@ -1,0 +1,89 @@
+# Tanzanite for 1010music bluebox
+
+**Firmware for the 1010music bluebox desktop mixer-recorder that turns it into a performance-oriented sampling loopstation.**
+
+`0.1.0-alpha.1` · for bluebox desktop firmware 1.5.2
+
+Tanzanite adds a 16-pad clip launcher, recorder and looper to the bluebox, imitating the Pads workflow from the 1010music blackbox. Features in development include a DAW-style arranger, Octatrack-style crossfader scenes, new effects, a reworked file browser, and more.
+
+> Tanzanite is unofficial. It is not made, endorsed or supported by 1010music. Back up your SD card before installing. See [NOTICE](NOTICE.md).
+
+**Open the patcher: [sticknobills.github.io/bluebox-tanzanite](https://sticknobills.github.io/bluebox-tanzanite/)**
+
+## Features
+
+**Pads view** (new)
+
+* 16 pads on a page inside EDIT, laid out and played as on the blackbox.
+* Up to 12 simultaneous streams from or recordings to the card (6 stereo or 12 mono samples). Limit shared with stock multitrack recorder.
+* Pad launching, recording and playback follow the blackbox's Clip mode.
+* Launch modes Toggle, Trigger and Gate; launch timing from None to 8 bars.
+* Each pad plays through an assigned track: the track's EQ, compressor, gate, sends and fader all apply.
+* Record straight into a pad from the track's input, with Rec Quant, RecToPlay, input monitoring, count-in and metronome.
+* A Waveform screen with Start, Length, Fade In and Fade Out.
+* Sync and Beat Count: as in the blackbox's Clip mode, loops stay on the beat when the tempo changes.
+* Each track plays either its recordings on the Edit page or its pads; one button returns tracks to the Edit page.
+* A file browser with subfolders, Copy and Paste, Rename, Delete, improved keyboard and preview on the CUE/Phones output.
+* Quick Load provides easy access to the file browser directly from Pads view.
+* Pads are saved with the project.
+
+**Effects and mixer** (from [Cobalt](https://github.com/sbsmnt/bluebox-cobalt-mod) 1.2 by [sbsmnt](https://github.com/sbsmnt))
+
+* Five new FX1 delay modes: Warp, Granular, Tape, Ducked and Reverse.
+* Gazer, a new FX2 reverb.
+* A noise gate on every track.
+* Master saturation (Soft and Tape).
+* Compressor gain-reduction and CPU meters in the header.
+* Phones AUTO cue: the phones follow the cue mix while a track is cued.
+* A fix for long overdubs falling behind.
+
+**Scenes and MIDI** (from [Cobalt](https://github.com/sbsmnt/bluebox-cobalt-mod) 1.2 by [sbsmnt](https://github.com/sbsmnt))
+
+* 16 mixer scenes per project, recalled by Program Change without stopping.
+* Bank Select loads projects; mapped controllers stay in sync.
+* MIDI Out thru and a choice of clock source.
+
+**Look**
+
+* Tanzanite comes with a terracotta accent but the patcher lets you customise 22 screen colours before installing.
+
+Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
+
+## Install
+
+1. Download the official desktop **1.5.2** firmware from 1010music.
+2. Open the patcher page. Nothing is uploaded: the page works on your file inside your browser.
+3. Drop the official BLUEBOX.BIN on the page. Any other file is refused.
+4. Choose colours, or keep Tanzanite's, then **Verify and prepare download**.
+5. Back up your SD card. Copy the new BLUEBOX.BIN to the root of the card.
+6. Hold **A** while you switch the bluebox on, and release it at "Bluebox Installer".
+7. Open TOOLS: the middle of the header reads **Tanz a1**.
+
+**To go back:** install the official 1.5.2 file the same way.
+
+## Status
+
+This is an alpha. Features are complete enough to play, and some rough edges remain. Known issues are listed in the [CHANGELOG](CHANGELOG.md).
+
+## Alpha testing
+
+Tanzanite is in alpha as of December 2026. Alpha testers are welcome to play with it, push it to its limits and report what breaks.
+
+* **Report a problem** in [GitHub Issues](https://github.com/sticknobills/bluebox-tanzanite/issues). Mention the version visible in the TOOLS header (for example Tanz a1), what you pressed, what you expected and what happened. A project or file that shows the problem helps most.
+* **Ideas and requests** are welcome in Issues too.
+* Back up your SD card before every install, and keep the official 1.5.2 firmware.
+
+## Roadmap
+
+In development, in no fixed order and with no dates:
+
+* A DAW-style arranger on the Edit page: regions, loop ranges and pad launches recorded into the arrangement.
+* Octatrack-style crossfader scenes.
+* MIDI control of the pads.
+* New effects: a modulation bus, per-track saturation and a DJ filter EQ mode.
+* Per-track compressor.
+* Fixes from alpha testing, starting with Normalize.
+
+## Credits
+
+Tanzanite is built on the work of others. [Cobalt](https://github.com/sbsmnt/bluebox-cobalt-mod) by [sbsmnt](https://github.com/sbsmnt) was a starting point; parts of Cobalt come from [BlueLex](https://github.com/lexnels/bluelex-bluebox-euro) by lexnels; Phones AUTO cue is by [Milan Wulf](https://github.com/milanwulf). Pads view follows the blackbox's design and was written from a behaviour description, without copying blackbox code. Full credits and notices: [NOTICE](NOTICE.md).
