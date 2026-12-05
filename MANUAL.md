@@ -41,7 +41,7 @@ Tanzanite is not a download of firmware. You make your Tanzanite file from you
 1. Download the official desktop **1.5.2** firmware from 1010music. Keep a copy.
 2. Open the patcher page. Nothing is uploaded: it works on your file inside your browser.
 3. Drop the official BLUEBOX.BIN on the page. Any other version, or a file already patched, is refused.
-4. Choose colours (chapter 8), or keep Tanzanite's.
+4. Choose a theme (chapter 8): Tanzanite default or Bluebox default.
 5. Press **Verify and prepare download**, and save the new BLUEBOX.BIN.
 
 #### Install it
@@ -538,7 +538,7 @@ The PROJ list marks the loaded project with *.
 
 ## 8. Settings and themes
 
-**Colours.** Tanzanite's accent is terracotta. Before you make your file, the patcher page lets you change 22 screen colours — the accent, backgrounds, text, buttons, meters, the EQ curve and more — with a preview of every screen. Presets are included; **Factory default** gives the stock bluebox look. Themes can be saved and loaded as files.
+**Colours.** Tanzanite's accent is terracotta. On the patcher page, choose Tanzanite default, or Bluebox default for the stock bluebox colours. Custom colours are coming in a later release.
 
 **Tools page.** The middle of the header shows the Tanzanite version.
 
@@ -555,7 +555,7 @@ The PROJ list marks the loaded project with *.
 | Effects | Delay and reverb | Six delay modes, Gazer reverb, a gate per track, master saturation |
 | Header | Clock | Stream, compressor and CPU meters |
 | Scenes, MIDI | — | 16 scenes per project; Program Change, Bank Select, MIDI thru, clock source |
-| Colours | Pink accent | Terracotta accent; 22 colours editable |
+| Colours | Pink accent | Terracotta accent; the stock colours remain an option |
 | Overdubs | May stop on long takes | Fixed |
 | Card folders | Projects | Adds Samples/ and each project's Samples/ |
 

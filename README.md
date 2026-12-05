@@ -45,8 +45,7 @@ Tanzanite adds a 16-pad clip launcher, recorder and looper to the bluebox, imita
 
 **Look**
 
-* Tanzanite comes with a terracotta accent but the patcher lets you customise 22 screen colours before installing.
-
+* Tanzanite comes with a terracotta accent. The patcher offers two themes: Tanzanite default, and Bluebox default with the stock colours. Custom colours are coming later.
 Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 
 ## Install
@@ -54,7 +53,7 @@ Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 1. Download the official desktop **1.5.2** firmware from 1010music.
 2. Open the patcher page. Nothing is uploaded: the page works on your file inside your browser.
 3. Drop the official BLUEBOX.BIN on the page. Any other file is refused.
-4. Choose colours, or keep Tanzanite's, then **Verify and prepare download**.
+4. Choose a theme, Tanzanite default or Bluebox default, then **Verify and prepare download**.
 5. Back up your SD card. Copy the new BLUEBOX.BIN to the root of the card.
 6. Hold **A** while you switch the bluebox on, and release it at "Bluebox Installer".
 7. Open TOOLS: the middle of the header reads **Tanz a1**.
