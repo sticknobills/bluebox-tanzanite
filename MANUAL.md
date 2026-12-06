@@ -104,7 +104,7 @@ Record a loop into a pad and play over it.
 5. Set **Track** to 3. Leave Length on Custom and Rec Quant on 1 bar.
 6. Press **PLAY**, then **REC**. Recording starts at the next bar.
 7. Play a few bars and press **REC** again: the recording ends at the next bar, and the pad loops it at once.
-8. Press **B** or **EDIT** to return to the grid. Keep playing over the loop.
+8. Press **B** or **EDIT** to return to the grid.
 9. Touch the pad to stop it at the next bar.
 
 ## 5. Pads view
