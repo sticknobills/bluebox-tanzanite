@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 90" font-family="Menlo,Consolas,monospace" font-size="14">
+<rect width="940" height="90" fill="#fcfcfc"/>
+<g fill="#56565a" stroke="#1c1a18" stroke-width="2">
+<rect x="10" y="25" width="110" height="40"/><rect x="150" y="25" width="110" height="40"/>
+<rect x="430" y="25" width="110" height="40"/><rect x="570" y="25" width="200" height="40"/><rect x="800" y="25" width="130" height="40"/></g>
+<rect x="290" y="20" width="110" height="50" fill="#c8643c" stroke="#1c1a18" stroke-width="2"/>
+<g fill="#fcfcfc" text-anchor="middle"><text x="65" y="50">INPUT</text><text x="205" y="50">GAIN</text><text x="345" y="51" font-weight="bold">PADS</text>
+<text x="485" y="50">EQ</text><text x="670" y="50">COMP · GATE · FX</text><text x="865" y="50">FADER</text></g>
+<g stroke="#1c1a18" stroke-width="2"><line x1="120" y1="45" x2="150" y2="45"/><line x1="260" y1="45" x2="290" y2="45"/><line x1="400" y1="45" x2="430" y2="45"/><line x1="540" y1="45" x2="570" y2="45"/><line x1="770" y1="45" x2="800" y2="45"/></g>
+</svg>

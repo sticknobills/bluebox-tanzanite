@@ -203,16 +203,35 @@ As in the blackbox's Clip mode, a pad starts and stops in time with the clock. T
 
 **STOP.** The first STOP cuts every pad at once, including pads waiting to start or stop; nothing stays queued. A second STOP returns the playhead to bar 1, as on the stock bluebox.
 
-### 5.6 Tracks play takes or pads
+### 5.6 Tracks, pads and the signal flow
 
-Each track plays either its takes (the recordings on the Edit page) or its pads, never both.
+**Where pads sit.** Pads view sits inside each track's channel, after the track's input gain and before its EQ. A track's audio passes through the pad stage on its way to the rest of the channel:
 
-* Starting a pad switches its track to pads. The track's takes go silent.
+```
+Track input ─> Track gain ─> [ PADS ] ─> Track EQ ─> Compressor, gate ─> FX sends ─> Fader ─> Main mix
+```
+
+![Signal flow: input, gain, PADS, EQ, compressor, gate and FX, fader](docs/img/signal-flow.svg)
+
+At the pad stage, the track's live audio is diverted. What continues down the channel is the playing pad, the live input, or both. **Rec Mon** decides how much of the live input passes through while a pad plays or records (5.8). Everything after the pad stage applies to both: EQ, compressor, gate, effect sends and fader.
+
+**Takes or pads.** Each track plays either its takes (the recordings on the Edit page) or its pads, never both.
+
+* Starting a pad switches its track to pads, and the track's takes go silent.
 * When the track's last playing pad stops, the track switches to its live input.
-* The track's takes stay off until you return it to them: on the Edit page, use **ARRANGE**. Tracks rejoin their takes at the next bar. Loading a project also returns every track to its takes.
-* On the Edit page, a track playing pads shows a blue tag at the start of its lane.
+* The takes stay off until you return the track to them: on the Edit page, use **ARRANGE**. Tracks rejoin their takes at the next bar. Loading a project also returns every track to its takes.
+* On the Edit page, a track playing pads shows a blue tag at the start of its lane.
 
 Any track can hold pads, including a track with no input.
+
+**Mixing the live input against a pad.** On one track, the two sources have separate level controls:
+
+| Source | Level set by |
+|---|---|
+| The live input | The track's input gain, or the volume on the source itself (synth, drum machine) |
+| The playing pad | The pad's Level: the level bar, the top-right knob, or Level on Main |
+
+Ride one against the other to blend or crossfade the live sound and the loop. The track's fader then sets the level of both together.
 
 ### 5.7 The Waveform screen
 
@@ -284,6 +303,8 @@ Top knobs choose a row; bottom knobs change its value. The screen shows the in
 | On | Always, while the pad plays and records. |
 | Auto (new pads) | While the pad waits to record, records, or its Load and Record screen is shown. |
 | Off | Never, while the pad plays or records. |
+
+**Monitoring level.** The live input you hear through Rec Mon follows the track's input gain only. The pad's Level does not change it. To hear more or less of the input, adjust the track's gain or the source's volume.
 
 To keep a synth heard while you loop it, set Rec Mon to On. To loop it and then play over the loop, leave it on Auto and leave the Load and Record screen.
 
