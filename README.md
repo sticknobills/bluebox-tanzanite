@@ -18,8 +18,8 @@ Tanzanite adds a 16-pad clip launcher, recorder and looper to the bluebox, imita
 * Up to 12 simultaneous streams from or recordings to the card (6 stereo or 12 mono samples). Limit shared with stock multitrack recorder.
 * Pad launching, recording and playback follow the blackbox's Clip mode.
 * Launch modes Toggle, Trigger and Gate; launch timing from None to 8 bars.
-* Each pad plays through an assigned track: the track's EQ, compressor, gate, sends and fader all apply.
-* Record straight into a pad from the track's input, with Rec Quant, RecToPlay, input monitoring, count-in and metronome.
+* Pads are assigned to tracks — recording input on a pad is the track's assigned input and gain. Rec Quant, RecToPlay, input monitoring, count-in and metronome all apply.
+* Playing pads return to their assigned track: the track's EQ, compressor, gate, sends and fader all apply as on stock bluebox.
 * A Waveform screen with Start, Length, Fade In and Fade Out.
 * Sync and Beat Count: as in the blackbox's Clip mode, loops stay on the beat when the tempo changes.
 * Each track plays either its recordings on the Edit page or its pads; one button returns tracks to the Edit page.
@@ -42,10 +42,6 @@ Tanzanite adds a 16-pad clip launcher, recorder and looper to the bluebox, imita
 * 16 mixer scenes per project, recalled by Program Change without stopping.
 * Bank Select loads projects; mapped controllers stay in sync.
 * MIDI Out thru and a choice of clock source.
-
-**Look**
-
-* Tanzanite comes with a terracotta accent. The patcher offers two themes: Tanzanite default, and Bluebox default with the stock colours. Custom colours are coming later.
 
 Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 
