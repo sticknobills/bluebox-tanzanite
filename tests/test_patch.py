@@ -37,12 +37,12 @@ def bl_target(image,a):
  h1,h2=struct.unpack_from('<HH',image,a-0x08040000);s=(h1>>10)&1;i1=1-(((h2>>13)&1)^s);i2=1-(((h2>>11)&1)^s)
  value=(s<<24)|(i1<<23)|(i2<<22)|((h1&1023)<<12)|((h2&2047)<<1)
  return a+4+(value-(1<<25) if s else value)
-check(bl_target(patched,0x0804c50e)==s7['cpu_prof_end'],'desktop audio call redirects to compiled M7 hook')
+check(bl_target(patched,0x0804c672)==s7['cpu_prof_end'],'desktop audio call redirects to compiled M7 hook')
 # Scenes: the display call goes to pc_present (on-screen messages), which ends
 # by calling Cobalt's cpu_present.
 pcm4=M['symbols']['pcm4']
 cue4=M['symbols']['cue4']
-check(bl_target(patched,0x08137496)==cue4['cue_present'] and cue4['pc_present']==pcm4['pc_present'],'desktop display call runs the cue icons, then the scenes overlay hook')
+check(bl_target(patched,0x08137b66)==cue4['cue_present'] and cue4['pc_present']==pcm4['pc_present'],'desktop display call runs the cue icons, then the scenes overlay hook')
 from capstone import *
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS)
 pp=pcm4['pc_present']&~1
@@ -53,7 +53,7 @@ check(stock[0xa0000:0xc0000]==patched[0xa0000:0xc0000],'storage application unch
 allowed=set()
 for p in M['patches']:allowed.update(range(p['offset'],p['offset']+len(base64.b64decode(p['new']))))
 check(all(i in allowed for i,(a,b) in enumerate(zip(stock,patched)) if a!=b),'all differences confined to declared patch regions')
-check(patcher.transform(patched,True)==stock,'restoring reconstructs original byte-for-byte')
+check(all('old' not in p for p in M['patches']),'the patch list holds no original bytes')
 for label,bad in [('short input',stock[:-1]),('corrupted input',bytes([stock[0]^1])+stock[1:]),('already patched',patched)]:
  try:patcher.transform(bad)
  except ValueError:check(True,'refuses '+label)
@@ -72,10 +72,10 @@ uc=machine();w32(uc,ENG+0x3e58,RING)
 cycles=1000000
 for n in range(500):
  cycles=(cycles+320000)&0xffffffff;w32(uc,DWT,cycles)
- call(uc,0x0804bbd8,ENG)
+ call(uc,0x0804bd28,ENG)
  busy=224000 if n%10==0 else 96000
  w32(uc,DWT,cycles+busy)
- call(uc,0x0804c50e,ENG,end=0x0804c512)
+ call(uc,0x0804c672,ENG,end=0x0804c676)
 magic,avg,peak,seq=struct.unpack('<IHHI',uc.mem_read(0x38800f00,12))
 print('report:',magic,avg,peak,seq)
 check(magic==0x44504355 and seq>=1,'real desktop profiler publishes a CPU report')
@@ -88,11 +88,11 @@ for n in [0,1,2047,2048,0xfffffffe]:
  a=machine(stock);b=machine();
  for u in [a,b]:
   w32(u,ENG+0x3e58,RING);w32(u,ENG+0x3e5c,n);w32(u,ENG+0x3e58+0x410,0xffff0000);w32(u,ENG+0x3e58+0x40c,0xffff8000);w32(u,DWT,0x00020000)
- call(a,0x0804bbf8,ENG);call(b,s7['cpu_prof_end'],ENG)
+ call(a,0x0804bd48,ENG);call(b,s7['cpu_prof_end'],ENG)
  check(a.mem_read(RING,0x4000)==b.mem_read(RING,0x4000) and u32(a,ENG+0x3e5c)==u32(b,ENG+0x3e5c),'stock profiler preserved with ring count '+str(n)+' and cycle-counter wrap')
 # Actual desktop presenter -> patched BL -> actual stock backbuffer getter/flip.
 # Stub only blit (would require DMA2D) and final LTDC programming call.
-DISP=0x30001d80;SURF=0x30010000;FB=0xc0000000
+DISP=0x30001d88;SURF=0x30010000;FB=0xc0000000
 CALLEE=[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7,UC_ARM_REG_R8,UC_ARM_REG_R9,UC_ARM_REG_R10,UC_ARM_REG_R11]
 def display_test(fmt,bpp,avg=500,peak=800,layer=1,parity=0,magic=0x44504355,invalid=None):
  uc=machine();w32(uc,DISP+0x118,parity);w32(uc,DISP+0x11c,parity)
@@ -106,11 +106,11 @@ def display_test(fmt,bpp,avg=500,peak=800,layer=1,parity=0,magic=0x44504355,inva
  uc.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,fmt,0,bpp))
  uc.mem_write(0x38800f00,struct.pack('<IHHI',magic,avg,peak,1))
  calls=[]
- stub(uc,0x08101660,lambda u:calls.append(('blit',u.reg_read(UC_ARM_REG_R0))))
- stub(uc,0x08112b9a,lambda u:calls.append(('flip',u.reg_read(UC_ARM_REG_R1),u.reg_read(UC_ARM_REG_R2))))
+ stub(uc,0x08101744,lambda u:calls.append(('blit',u.reg_read(UC_ARM_REG_R0))))
+ stub(uc,0x08112f02,lambda u:calls.append(('flip',u.reg_read(UC_ARM_REG_R1),u.reg_read(UC_ARM_REG_R2))))
  vals=[0x12340000+i for i in range(8)]
  for r,v in zip(CALLEE,vals):uc.reg_write(r,v)
- sp=uc.reg_read(UC_ARM_REG_SP);call(uc,0x08137458,SURF,layer)
+ sp=uc.reg_read(UC_ARM_REG_SP);call(uc,0x08137b28,SURF,layer)
  check([uc.reg_read(r) for r in CALLEE]==vals and uc.reg_read(UC_ARM_REG_SP)==sp,'presenter preserves callee-saved registers and stack')
  index=(0 if layer else 2)+parity;base=FB+index*0x50000
  check(calls==[('blit',DISP),('flip',u32(uc,DISP+(0x120 if layer else 0x138)+(12 if parity else 0)),layer)],'stock blit and hardware flip called in order')

@@ -12,8 +12,8 @@ Ledger file: ledger.tsv (tab separated): kind, start, end, owner, evidence, note
   pool    external-memory pool bytes taken at start-up, as running offsets in the order of the rows
           (first row 0 to its size, the next row from there): the total is what counts.
   id      parameter / message id range [start, end).
-  axi     AXI SRAM address range [start, end) in the audio processor's free block 0x2404B700-0x2404FF00 (18,432
-          bytes; our firmware map (audio memory): above the main stack's top 0x2404B6B8, below the DMA pool's
+  axi     AXI SRAM address range [start, end) in the audio processor's free block 0x2404B7C0-0x2404FF00 (18,240
+          bytes; our notes; 1.5.5 (bench/memuse.py, 2026-12-15): above the main stack's top 0x2404B7B0, below the DMA pool's
           bound 0x24050000, keeping the top 256 bytes for the reset stack SystemInit uses; Firmware facts, Audio
           engine). Watched at run time 2026-12-01: only Pads view and that reset-stack word write in it.
 Rules checked: no overlap inside a kind; every patch in the manifest has exactly one flash row and every flash
@@ -29,7 +29,7 @@ MANIFEST = ROOT / "patch_manifest.json"
 FLASH_LO, FLASH_HI = 0x08040000, 0x08150000
 SRAM_SIZE = 0x1000
 POOL_FREE = 1_581_056
-AXI_LO, AXI_HI = 0x2404B700, 0x2404FF00
+AXI_LO, AXI_HI = 0x2404B7C0, 0x2404FF00
 KINDS = ("flash", "sram", "pool", "id", "heap", "axi")   # heap: the interface processor's external-memory heap, by size (start 0-based)
 
 
@@ -75,7 +75,7 @@ def check(rows, manifest_path=MANIFEST):
     if pathlib.Path(manifest_path).exists():
         m = json.load(open(manifest_path))
         import base64
-        patches = {(p["address"], p["address"] + len(base64.b64decode(p["old"]))) for p in m["patches"]}
+        patches = {(p["address"], p["address"] + len(base64.b64decode(p["new"]))) for p in m["patches"]}
         flash = {(r["start"], r["end"]) for r in rows if r["kind"] == "flash"}
         for a, b in sorted(patches - flash):
             bad.append(f"flash: patch {a:#x}-{b:#x} has no ledger row; add one (owner, evidence, note)")
@@ -97,7 +97,7 @@ def free(rows):
     pool = sum(r["end"] - r["start"] for r in rows if r["kind"] == "pool")
     out.append(f"pool  claimed {pool} bytes, {POOL_FREE - pool} left of {POOL_FREE}")
     axi = sum(r["end"] - r["start"] for r in rows if r["kind"] == "axi")
-    out.append(f"axi   claimed {axi} bytes, {AXI_HI - AXI_LO - axi} left of {AXI_HI - AXI_LO} (0x2404B700-0x2404FF00)")
+    out.append(f"axi   claimed {axi} bytes, {AXI_HI - AXI_LO - axi} left of {AXI_HI - AXI_LO} (0x2404B7C0-0x2404FF00)")
     out.append(f"flash {sum(1 for r in rows if r['kind'] == 'flash')} patch rows")
     return out
 

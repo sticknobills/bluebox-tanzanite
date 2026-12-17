@@ -5,18 +5,14 @@ from firmware_harness import *
 import firmware_harness as H
 from cache_fixture import init as cache_init,CACHE,SID
 import base64,json,random,gc
-S=M['symbols']['4'];IO=0x38800d80;PT=0x38800ec0;TICK=0x3000da08
-ref=json.loads((ROOT/'tests/references/c13-reference.json').read_text());c13=bytearray(stock)
-for p0 in ref['patches']:
- b=base64.b64decode(p0['new']);c13[p0['offset']:p0['offset']+len(b)]=b
-c13=bytes(c13)
-check(hashlib.sha256(c13).hexdigest()==ref['patched_sha256'],'exact failed hardware C13 baseline reconstructed')
+S=M['symbols']['4'];IO=0x38800d80;PT=0x38800ec0;TICK=0x3000ddbc
+c13=stock   # 1.5.5: the official decoders are the baseline (C13 was a 1.5.2 build)
 # (C16's 'M7 payload is C13-exact' scope check does not apply: alpha.6 carries the full M7 effects code.)
-check({p0['address'] for p0 in M['patches'] if p0['name'].startswith('playback PCM24 conversion ')}=={0x0810aece,0x0810af54},'only two native PCM24 playback call sites redirected')
+check({p0['address'] for p0 in M['patches'] if p0['name'].startswith('playback PCM24 conversion ')}=={0x0810b24e,0x0810b2d4},'only two native PCM24 playback call sites redirected')
 dm=(ROOT/'build/pcmdm.bin').read_bytes();ds=(ROOT/'build/pcmds.bin').read_bytes()
-check(patched[0x08108c8c-0x8040000:0x08108cd4-0x8040000]==dm+b'\0\xbf'*((0x48-len(dm))//2) and patched[0x08108cd4-0x8040000:0x08108d44-0x8040000]==ds+b'\0\xbf'*((0x70-len(ds))//2),
+check(patched[0x08109010-0x8040000:0x08109058-0x8040000]==dm+b'\0\xbf'*((0x48-len(dm))//2) and patched[0x08109058-0x8040000:0x081090c8-0x8040000]==ds+b'\0\xbf'*((0x70-len(ds))//2),
       'C16 burst mono/stereo decode loops fill the stock PCM24 decoder bodies in place')
-check(patched[0x08108d44-0x8040000:0x08108df4-0x8040000]==stock[0x08108d44-0x8040000:0x08108df4-0x8040000],'native 8/16-bit decoders between the slots remain byte-identical')
+check(patched[0x081090c8-0x8040000:0x08109178-0x8040000]==stock[0x081090c8-0x8040000:0x08109178-0x8040000],'native 8/16-bit decoders between the slots remain byte-identical')
 SRC=0x24010000;LEFT=0x24030000;RIGHT=0x24040000;TXT=0x24060000
 regs=[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7,UC_ARM_REG_R8,UC_ARM_REG_R9,UC_ARM_REG_R10,UC_ARM_REG_R11]
 regs += [getattr(__import__('unicorn.arm_const',fromlist=['']),f'UC_ARM_REG_S{i}') for i in range(16,32)]
@@ -44,7 +40,7 @@ def decode(u,new,n,ch,align=0,mode=0,alias=None,count=False):
  hc=None
  if count:
   hc=u.hook_add(UC_HOOK_CODE,lambda q,a,s,d:steps.__setitem__(0,steps[0]+1));u.ctl_flush_tb()
- fn=S['record_pcm24_read_mono' if ch==1 else 'record_pcm24_read_stereo'] if new else (0x08108c8c if ch==1 else 0x08108cd4)
+ fn=S['record_pcm24_read_mono' if ch==1 else 'record_pcm24_read_stereo'] if new else (0x08109010 if ch==1 else 0x08109058)
  call(u,fn,src,n,dest,right)
  if hc:u.hook_del(hc)
  u.hook_del(h)
@@ -103,7 +99,7 @@ for ch in (1,2):
  check(True,f'decoder ch{ch}: signed nonpositive count touches no input/output')
 del u;gc.collect()
 
-GLOBAL=0x3000ab38;TEMP=0xc3300000;FILE=GLOBAL+0x10;FAT=0x24060000
+GLOBAL=0x3000abe8;TEMP=0xc3300000;FILE=GLOBAL+0x10;FAT=0x24060000
 def reader(image,ch,header,page=3,bits=24,floating=False,short=False,measure=False):
  u=cache_init(image,'missing',cpu_model=UC_CPU_ARM_CORTEX_M4)
  w32(u,GLOBAL,CACHE);w32(u,GLOBAL+8,TEMP);w32(u,FILE+4,FAT)
@@ -126,10 +122,10 @@ def reader(image,ch,header,page=3,bits=24,floating=False,short=False,measure=Fal
   if short:payload=payload[:max(0,len(data)-17-off)]
   q.mem_write(a,payload);w32(q,q.reg_read(UC_ARM_REG_R3),len(payload));cursor[0]+=len(payload)
   seen.append(('read',n,len(payload)));q.reg_write(UC_ARM_REG_R0,0)
- stub(u,0x0811a9dc,seek);stub(u,0x0811a4ac,read);stub(u,0x0810311c,lambda q:logs.append(q.reg_read(UC_ARM_REG_R0)))
+ stub(u,0x0811afd0,seek);stub(u,0x0811aaa0,read);stub(u,0x08103204,lambda q:logs.append(q.reg_read(UC_ARM_REG_R0)))
  for r,v in zip(regs,seed):u.reg_write(r,v)
  if measure:u.hook_add(UC_HOOK_CODE,lambda q,a,s,d:steps.__setitem__(0,steps[0]+1))
- call(u,0x0810adc8,GLOBAL,0,page,0)
+ call(u,0x0810b148,GLOBAL,0,page,0)
  assert [u.reg_read(r) for r in regs]==seed and u.reg_read(UC_ARM_REG_SP)==0x2407f000
  assert not logs
  samples=[]

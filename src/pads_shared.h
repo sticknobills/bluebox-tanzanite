@@ -51,7 +51,7 @@
  *               them (float, as the cache holds audio) and, with RecToPlay, plays the loop's start from them until
  *               its file's own blocks are cached. */
 #define PV_MSG_HOLD 0x1d7u
-#define PV_MSG_EXCL 0x1d8u                  /* pad [3:0], Excl Group [6:4]: 0 Excl X (none), 1-4 Excl A-D (blackbox
+#define PV_MSG_EXCL 0x1d8u                  /* pad [3:0], Excl Group [6:4]: 0 Excl X (none), 1-4 Excl A-D (blackbox; the owner
                                                2026-11-30; an "Excl Track" value was tried and dropped the same day).
                                                Sent with every PV_MSG_SET */
 #define PV_EXCL_MAX 4u
@@ -146,10 +146,20 @@ struct pv_tracks {                          /* 0xEA0, audio -> interface */
     uint8_t track_ch[12];                   /* channels each track read from its takes in the last block */
     uint8_t pad_state[16];                  /* PV_PS_* */
 };
-struct pv_iface { uint32_t magic; void *ui; uint32_t boots; uint32_t bar_used, bar_red_until, spare[3]; };   /* 0xEE0,
-                                               interface only. bar_used: card streams committed (pads playing or
-                                               queued, pads recording, takes); bar_red_until: GetTick ms the header
-                                               stream bar shows red after a refusal (Design, Stream bar) */
+struct pv_iface { uint32_t magic; void *ui; uint32_t boots; uint32_t bar_used, bar_red_until, ht, ht_on, spare; };
+                                            /* 0xEE0, interface only. bar_used: card streams committed (pads playing or
+                                               queued, pads recording, takes); bar_red_until: tick ms the header
+                                               stream bar shows red after a refusal (Design, Stream bar).
+                                               ht (c4, survey S1): "has takes" last sent to each track, bits 0-11,
+                                               and which of them are known, bits 16-27; HT_MAGIC in bits 28-31 when
+                                               the word is valid. ht_on: HT_ON while a control change commits. */
+#define HT_MAGIC 0xA0000000u
+#define HT_ON 0x5331u
+/* The interface's tick in ms (c4, 2026-12-09): the FreeRTOS tick count, which counts 1,000 a second on the unit.
+ * HAL_GetTick counts about 2,000 a second there (TIM2 and SysTick both increment it), so every interval timed with
+ * it lasted half its written length [read: 0x081056c8, 0x0810D8EC; worked out: unit logs]. The emulator counts both
+ * at 1,000. xTaskGetTickCount (0x0811CE7C) returns this word [read]; a 32-bit read, safe from any task. */
+#define PV_TICK_MS() (*(volatile const uint32_t *)0x3001727cu)
 struct pv_recpub {                          /* 0x180, audio -> interface (phase 3) */
     uint8_t state[16];                      /* PV_RS_* of each pad's recording */
     uint8_t serial[16];                     /* the arm serial that state belongs to */
@@ -183,6 +193,8 @@ _Static_assert(sizeof(struct pv_tracks) == 64, "two cache lines");
 _Static_assert(sizeof(struct pv_iface) == 32, "one cache line");
 _Static_assert(__builtin_offsetof(struct pv_iface, bar_used) == 12 && __builtin_offsetof(struct pv_iface, bar_red_until) == 16,
                "cm4_cpu.c reads them at 0x38800EEC and 0x38800EF0");
+_Static_assert(__builtin_offsetof(struct pv_iface, ht) == 20 && __builtin_offsetof(struct pv_iface, ht_on) == 24,
+               "c4: has-takes filter state in the former spare words");
 
 /* Backup SRAM access: clock on (RCC AHB4ENR BKPRAMEN), write protection of the backup domain off (PWR CR1
  * DBP), as the other payloads of this firmware do. Neither touches the power-supply configuration. */
@@ -193,11 +205,12 @@ static inline void pv_backup_on(void) {     /* writes only when a bit is off (re
     if (!(PV_PWR_CR1 & (1u << 8))) PV_PWR_CR1 |= 1u << 8;
 }
 
-/* Stream cache (D2 SRAM, shared; read from both programs' disassembly). */
-#define SC_SLOT_OF(c, id) (*(volatile uint16_t *)((volatile uint8_t *)(c) + 0x2708u + (uint32_t)(id) * 2u))
-#define SC_SLOT(c, s) ((volatile uint8_t *)(c) + 0x1b08u + (uint32_t)(s) * 0x30u)
+/* Stream cache (D2 SRAM, shared; read from both programs' disassembly). 1.5.5: slots 0x38 bytes (0x30 in 1.5.2; a
+ * new word at +0x18 counts the silence owed to a record stream), the id table at 0x2908. */
+#define SC_SLOT_OF(c, id) (*(volatile uint16_t *)((volatile uint8_t *)(c) + 0x2908u + (uint32_t)(id) * 2u))
+#define SC_SLOT(c, s) ((volatile uint8_t *)(c) + 0x1b08u + (uint32_t)(s) * 0x38u)
 #define SC_S_OPEN 0x00u                     /* uint8: slot open */
-#define SC_S_LENGTH 0x18u                   /* uint32: length in frames (low word of 64) */
-#define SC_S_RATE 0x20u                     /* uint32: the file's sample rate */
-#define SC_S_CHANNELS 0x2cu                 /* uint16 */
+#define SC_S_LENGTH 0x20u                   /* uint32: length in frames (low word of 64) */
+#define SC_S_RATE 0x28u                     /* uint32: the file's sample rate */
+#define SC_S_CHANNELS 0x34u                 /* uint16 */
 #define SC_BLOCK_FRAMES 38912u

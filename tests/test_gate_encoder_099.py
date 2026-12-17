@@ -8,35 +8,35 @@ active=[S['gate_mix_event']]
 def root(q,a,n,_):
  e=bytes(q.mem_read(q.reg_read(UC_ARM_REG_R1),24));parents.append(e)
  if struct.unpack_from('<H',e)[0]==0x6e:
-  q.reg_write(UC_ARM_REG_R0,APP);q.reg_write(UC_ARM_REG_PC,0x8125d45)
+  q.reg_write(UC_ARM_REG_R0,APP);q.reg_write(UC_ARM_REG_PC,0x812647d)
  else:q.reg_write(UC_ARM_REG_R0,0);q.reg_write(UC_ARM_REG_PC,q.reg_read(UC_ARM_REG_LR))
 def notify(q,a,n,_):
  notifications.append(bytes(q.mem_read(q.reg_read(UC_ARM_REG_R1),24)))
  q.reg_write(UC_ARM_REG_R0,P);q.reg_write(UC_ARM_REG_PC,active[0]|1)
 u.hook_add(UC_HOOK_CODE,root,begin=0x80dfe00,end=0x80dfe00)
-u.hook_add(UC_HOOK_CODE,notify,begin=0x813c384,end=0x813c384)
+u.hook_add(UC_HOOK_CODE,notify,begin=0x813ca54,end=0x813ca54)
 def turn(index,delta):
- clock[0]+=1000;w32(u,0x3001eb3c,clock[0])
- u.mem_write(TMP,struct.pack('<6I',0x32,0x8148664,0,index&0xffffffff,delta&0xffffffff,0))
+ clock[0]+=1000;w32(u,0x3001ef04,clock[0])
+ u.mem_write(TMP,struct.pack('<6I',0x32,0x8148d20,0,index&0xffffffff,delta&0xffffffff,0))
  call(u,active[0],P,TMP)
 def bind_base():
  for i,off in enumerate((0x40,0x328,0x610,0x8f8)):
-  call(u,0x8120264,APP+0xc08+i*0x30,4,(-10000)&0xffffffff)
-  call(u,0x813bbc4,4,(-10000)&0xffffffff,P+off)
+  call(u,0x8120878,APP+0xc08+i*0x30,4,(-10000)&0xffffffff)
+  call(u,0x813c294,4,(-10000)&0xffffffff,P+off)
 def refresh_track():
  # Inactive TRACK receives the saved threshold when opened/refreshed.
  for e in notifications[:]:
-  u.mem_write(TMP,e);call(u,0x8133194,T,TMP)
+  u.mem_write(TMP,e);call(u,0x81338cc,T,TMP)
  notifications.clear()
 # Reproduce the native dispatch defect underlying the v0.9.8 wrapper: it
-# delegates all encoder turns to 0x0812E754, which runs base AND column paths.
-setup(0,0,-60000);bind_base();active[0]=0x812e754
+# delegates all encoder turns to 0x0812EE8C, which runs base AND column paths.
+setup(0,0,-60000);bind_base();active[0]=0x812ee8c
 for i in range(200):turn(0,1)
 check(any(pid==4 for ch,pid,v in commands),'old native MIXER route emits Vol edits while Gate is selected')
 active[0]=S['gate_mix_event'];setup(0,0,-60000);bind_base()
 for i in range(200):turn(0,1)
 check(bool(commands) and all(ch==0 and pid==0x1ae for ch,pid,v in commands),'dedicated Gate hardware route emits only Gate, including slow one-unit travel')
-check(call(u,0x8120234,APP+0xc08,4)==((-10000)&0xffffffff),'Gate hardware turns do not change native Vol')
+check(call(u,0x8120848,APP+0xc08,4)==((-10000)&0xffffffff),'Gate hardware turns do not change native Vol')
 refresh_track();check(val(T+0xde48)==val(P+0xbe0+0x8f0)>-60000,'slow MIXER turns persist and refresh TRACK through native model notifications')
 # All visible banks, encoder positions, output modes, and native last-bank mask.
 for quad in (0,1):
@@ -74,7 +74,7 @@ for mode,index in ((0,0),(1,6)):
  call(u,S['gate_mix_setup'],P,mode);call(u,S['gate_mix_select'],P,index)
  for r,value in ((UC_ARM_REG_S0,-56.),(UC_ARM_REG_S1,-61.)):
   u.reg_write(r,struct.unpack('<I',struct.pack('<f',value))[0])
- call(u,0x812d432,P+0xbe0)
+ call(u,0x812db6a,P+0xbe0)
  bar_states.append(bytes(u.mem_read(P+0xbe0+0x284,0x140)))
 check(bar_states[0]==bar_states[1],'native Vol/Gate peak bar widgets receive identical values and scale state')
 print(str(H.checks)+' v1.0.0-alpha.4 hardware-encoder routing checks passed; physical device retest required.')

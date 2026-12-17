@@ -18,7 +18,7 @@ def gate_pair(ch=0):
   u=machine(img,double=True);heap=[0xc0010000]
   def alloc(u,heap=heap):
    a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
-  stub(u,0x80412a4,alloc)
+  stub(u,0x80413f0,alloc)
   call(u,sym['gate_construct'],EQ,4)
   w32(u,EQ+0x18,ch);u.mem_write(EQ+0x1e,struct.pack('<H',ch))
   w32(u,EQ+8,NEXT);w32(u,NEXT,VT);w32(u,VT+12,NEXT_FN|1);stub(u,NEXT_FN,lambda u:u.reg_write(UC_ARM_REG_R0,7))

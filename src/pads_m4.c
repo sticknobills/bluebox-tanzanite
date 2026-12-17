@@ -29,19 +29,21 @@
  * Pads, their settings and the REC target are saved with the project (pads.txt).
  *
  * Reached through:
- *   the Edit page constructor call (0x08134A98): stock constructor, then the Pads page is made once;
- *   the EDIT-again call in Session::OnNodeEvent (0x08123BBC, stock: open the takes page, state 0x1A);
- *   the node-event call in ui_event_drain (0x081266D2): A on the Pads page, STOP, REC; then stock. */
+ *   the Edit page constructor call (0x081351D0): stock constructor, then the Pads page is made once;
+ *   the EDIT-again call in Session::OnNodeEvent (0x081241E8, stock: open the takes page, state 0x1A);
+ *   the node-event call in ui_event_drain (0x08126E0A): A on the Pads page, STOP, REC; then stock. */
 #include "pads_shared.h"
+#include "cpulog_shared.h"
+#include "usbh_log.h"
 
-/* Stock interface functions (1.5.2 map). */
-#define PUNCH_CTOR ((void (*)(uint8_t *))0x08130bbdu)                          /* UIPunchPage::UIPunchPage */
-#define SET_STATE ((void (*)(uint8_t *, unsigned, unsigned, unsigned))0x08122509u) /* Session::SetTransportState */
-#define ON_NODE_EVENT ((void (*)(uint8_t *, uint16_t *))0x08123855u)           /* Session::OnNodeEvent */
-#define HANDLE_TRANSPORT ((void (*)(uint8_t *, uint16_t *))0x08123c05u)        /* Session::HandleTransportCommand */
-#define SET_SCREEN ((void (*)(uint8_t *, uint8_t *))0x08139505u)               /* UIRoot::SetScreen */
-#define VIEW_CTOR ((void (*)(uint8_t *))0x0813a309u)                           /* UIView::UIView */
-#define EXT_MEM_FREE ((unsigned (*)(void))0x0810317du)                          /* ext_mem_free: bytes left */
+/* Stock interface functions (1.5.5; names from the 1.5.2 map). */
+#define PUNCH_CTOR ((void (*)(uint8_t *))0x081312f5u)                          /* UIPunchPage::UIPunchPage */
+#define SET_STATE ((void (*)(uint8_t *, unsigned, unsigned, unsigned))0x08122b09u) /* Session::SetTransportState */
+#define ON_NODE_EVENT ((void (*)(uint8_t *, uint16_t *))0x08123e81u)           /* Session::OnNodeEvent */
+#define HANDLE_TRANSPORT ((void (*)(uint8_t *, uint16_t *))0x08124231u)        /* Session::HandleTransportCommand */
+#define SET_SCREEN ((void (*)(uint8_t *, uint8_t *))0x08139bd5u)               /* UIRoot::SetScreen */
+#define VIEW_CTOR ((void (*)(uint8_t *))0x0813a9d9u)                           /* UIView::UIView */
+#define EXT_MEM_FREE ((unsigned (*)(void))0x08103265u)                          /* ext_mem_free: bytes left */
 /* Takes (phase 3, stage 6; read from the decompiled interface program, measured: emulator 2026-11-25,
  * bench/pads_p4_probe.py). Assets: 1,024 entries of 0x14 bytes at Session + 0xEF8, a setting list then a
  * FixedString (its first word points at the name; "" when free). Settings 0x164 track, 0x166 start and 0x167 end
@@ -52,69 +54,70 @@
 #define ASSET_PARAMS(n) (SESSION + 0xef8u + (uint32_t)(n) * 0x14u)
 #define ASSET_NAME(n) (*(const char *volatile *)(SESSION + 0xf08u + (uint32_t)(n) * 0x14u))
 #define ASSETS 1024u
-#define UI_TEXT ((void (*)(uint8_t *, const char *))0x0813fe4bu)            /* ui_draw_cstring: a UIText's text */
+#define UI_TEXT ((void (*)(uint8_t *, const char *))0x0814051bu)            /* ui_draw_cstring: a UIText's text */
 /* Metronome (stage 7b, 2026-11-26: Rec clicks during pad recordings, as the blackbox). Node 22, setting 0xCE:
  * 0 off, 1 while recording (the transport's stock recording flags), 2 while playing (read: decompiled
  * Metronome::Process). Mixer::GetParam reads the stored value. */
-#define MIXER_GETPARAM ((int (*)(uint8_t *, uint16_t *, uint16_t *, uint32_t *))0x08121b51u)
+#define MIXER_GETPARAM ((int (*)(uint8_t *, uint16_t *, uint16_t *, uint32_t *))0x08122151u)
 #define METRO_NODE 22u
 #define METRO_MODE 0xceu
-#define EXT_MALLOC ((void *(*)(unsigned))0x08103191u)   /* prints "No more extended memory" and stops the unit
+#define EXT_MALLOC ((void *(*)(unsigned))0x08103279u)   /* prints "No more extended memory" and stops the unit
                                                                when the heap is short (map; review M-6) */
-#define GET_TICK ((uint32_t (*)(void))0x0810d64du)                             /* HAL_GetTick, ms */
-#define QUEUE_OPEN ((void (*)(void *, unsigned, const char *, unsigned, unsigned))0x0810a471u)  /* PcmStreamer::QueueOpen */
+#define GET_TICK() pv_tick()                       /* ms: the FreeRTOS tick (c4; pads_shared.h), not HAL_GetTick */
+__attribute__((noinline)) static uint32_t pv_tick(void) { return PV_TICK_MS(); }   /* one call, as before: smaller */
+#define QUEUE_OPEN ((void (*)(void *, unsigned, const char *, unsigned, unsigned))0x0810a903u)  /* PcmStreamer::QueueOpen */
 /* PcmStreamer::QueueOpenRecord (stream id, file name, channels, 1 = record): file job 9, as
  * Session::CommitRecording opens a take; the file is created on the first write. PcmStreamer::QueueClose: file
  * job 0xc, flushes and closes (Session::FinishRecording ends a take with it). */
-#define QUEUE_OPEN_REC ((void (*)(void *, unsigned, const char *, unsigned, unsigned))0x0810a681u)
-#define QUEUE_CLOSE ((void (*)(void *, unsigned, unsigned, unsigned))0x0810a73du)
-#define NODE_GET ((int (*)(const void *, unsigned))0x08120235u)            /* NodeParams::Get */
+#define QUEUE_OPEN_REC ((void (*)(void *, unsigned, const char *, unsigned, unsigned))0x0810aa17u)
+#define QUEUE_CLOSE ((void (*)(void *, unsigned, unsigned, unsigned))0x0810aa7bu)
+#define NODE_GET ((int (*)(const void *, unsigned))0x08120849u)            /* NodeParams::Get */
 #define SC_CACHE ((void *)0x30044270u)                                     /* the stream cache (mailbox + 0x4270) */
-#define BROWSE_WAV ((void (*)(uint8_t *, const char *))0x08123cedu)            /* Session::BrowseWav */
-#define LIST_GET ((int (*)(void *, unsigned, char *))0x0810204fu)               /* FileList get (sorts first) */
-#define MBOX_SET ((void (*)(uint32_t, unsigned, unsigned, int))0x08108785u)     /* mbox_set_param */
-#define FILL ((void (*)(int *, int *, unsigned, void *))0x081364b3u)           /* Gfx::FillRectClipped */
-#define LINE ((void (*)(int *, int *, unsigned, void *))0x081364dbu)
-#define TEXT ((void (*)(const char *, int *, int *, unsigned, void *))0x08136ff9u)  /* Font::DrawTextClipped */
-#define TEXT2X ((void (*)(const char *, int *, int *, unsigned, void *))0x08136cf1u) /* Font::DrawText2xClipped */
-#define FONT_W (*(volatile uint16_t *)0x300000ccu)              /* small font: 6 x 8 (2x: 12 x 16) */
-/* UIView default slots (method table of UIPanel, 0x0814C330). */
-#define V_HITTEST 0x0813a2abu
-#define V_SETRECT 0x081282bdu
-#define V_SETTAG 0x08126f3bu
-#define V_FINDTARGET 0x0813a25fu
-#define V_SETHIDDEN 0x08126f3fu
+#define BROWSE_WAV ((void (*)(uint8_t *, const char *))0x08124331u)            /* Session::BrowseWav */
+#define LIST_GET ((int (*)(void *, unsigned, char *))0x0810212fu)               /* FileList get (sorts first) */
+#define MBOX_SET ((void (*)(uint32_t, unsigned, unsigned, int))0x08108b09u)     /* mbox_set_param */
+#define FILL ((void (*)(int *, int *, unsigned, void *))0x08136b83u)           /* Gfx::FillRectClipped */
+#define LINE ((void (*)(int *, int *, unsigned, void *))0x08136babu)
+#define TEXT ((void (*)(const char *, int *, int *, unsigned, void *))0x081376c9u)  /* Font::DrawTextClipped */
+#define TEXT2X ((void (*)(const char *, int *, int *, unsigned, void *))0x081373c1u) /* Font::DrawText2xClipped */
+#define FONT_W (*(volatile uint16_t *)0x300000d4u)              /* small font: 6 x 8 (2x: 12 x 16) */
+/* UIView default slots (method table of UIPanel, 0x0814CA10). */
+#define V_HITTEST 0x0813a97bu
+#define V_SETRECT 0x081289f5u
+#define V_SETTAG 0x08127673u
+#define V_FINDTARGET 0x0813a92fu
+#define V_SETHIDDEN 0x08127677u
 /* Edit page (UIPunchPage): three stock columns (UIPanelTwoButtons) at page +0x3188, +0x338C, +0x3590; the
  * timeline (UITimeline) at page +0x98 (shelved looper build, which ran on the unit; facts 2026-11-16). */
-#define PAGE_LAYOUT ((void (*)(uint8_t *))0x08130e25u)                         /* UIPunchPage::Layout */
-#define COL_RECT ((void (*)(uint8_t *, int *))0x08130da5u)                     /* UIPanelTwoButtons::SetRect */
-#define VIEW_RECT ((void (*)(uint8_t *, int *))0x081282bdu)                    /* UIView::SetRect (slot 8) */
-#define ADD_CHILD ((void (*)(uint8_t *, uint8_t *))0x0813a345u)                /* UIView::AddChild */
-#define TL_DRAW ((void (*)(uint8_t *, uint8_t *))0x0812f721u)                  /* UITimeline::Draw */
+#define PAGE_LAYOUT ((void (*)(uint8_t *))0x0813155du)                         /* UIPunchPage::Layout */
+#define COL_RECT ((void (*)(uint8_t *, int *))0x081314ddu)                     /* UIPanelTwoButtons::SetRect */
+#define VIEW_RECT ((void (*)(uint8_t *, int *))0x081289f5u)                    /* UIView::SetRect (slot 8) */
+#define ADD_CHILD ((void (*)(uint8_t *, uint8_t *))0x0813aa15u)                /* UIView::AddChild */
+#define TL_DRAW ((void (*)(uint8_t *, uint8_t *))0x0812fe59u)                  /* UITimeline::Draw */
 #define PAGE_COL0 0x3188u
 #define PAGE_COL_STEP 0x204u
 #define PAGE_TL 0x98u
 #define TL_REDRAW 0x30d0u
 #define TL_LANES 0x30d8u
 #define TL_LANE_H 0x30dcu
-#define V_CHILDEVENT 0x0813a305u
-#define DISPATCH ((void (*)(uint8_t *, uint32_t, uint32_t, uint32_t))0x0811fc2du)  /* project_request_dispatch */
-#define MAIN_ALIVE ((void (*)(void *))0x08105b81u)                              /* Watchdog::MainAlive */
-#define NEW_PROJECT ((void (*)(uint8_t *, void *))0x08122e7du)                  /* Session::NewProjectIfAllowed */
-#define CSTR ((const char *(*)(void *))0x081052abu)                             /* FixedString::CStr */
-#define PROJECT_DIR ((char *(*)(char *, void *, const char *))0x0811f0e1u)      /* project_dir_path */
-#define F_OPEN ((int (*)(void *, const char *, unsigned))0x0811a191u)
-#define F_READ ((int (*)(void *, void *, unsigned, unsigned *))0x0811a4adu)
-#define F_WRITE ((int (*)(void *, const void *, unsigned, unsigned *))0x0811a64du)
-#define F_CLOSE ((int (*)(void *))0x0811a9bdu)
-#define F_LSEEK ((int (*)(void *, uint32_t, uint32_t, uint32_t))0x0811a9ddu)   /* f_lseek [read: bluebox map, cm4.carried];
+#define V_CHILDEVENT 0x0813a9d5u
+#define DISPATCH ((void (*)(uint8_t *, uint32_t, uint32_t, uint32_t))0x08120241u)  /* project_request_dispatch */
+#define MAIN_ALIVE ((void (*)(void *))0x08105f05u)                              /* Watchdog::MainAlive */
+#define NEW_PROJECT ((void (*)(uint8_t *, void *))0x081234a9u)                  /* Session::NewProjectIfAllowed */
+#define CSTR ((const char *(*)(void *))0x0810562fu)                             /* FixedString::CStr */
+#define PROJECT_DIR ((char *(*)(char *, void *, const char *))0x0811f6f5u)      /* project_dir_path */
+#define F_OPEN ((int (*)(void *, const char *, unsigned))0x0811a785u)
+#define F_READ ((int (*)(void *, void *, unsigned, unsigned *))0x0811aaa1u)
+#define F_WRITE ((int (*)(void *, const void *, unsigned, unsigned *))0x0811ac41u)
+#define F_CLOSE ((int (*)(void *))0x0811afb1u)
+#define F_LSEEK ((int (*)(void *, uint32_t, uint32_t, uint32_t))0x0811afd1u)   /* f_lseek [read: bluebox map, cm4.carried];
                                                     offset passed in r1 and in r2:r3, so a 32- or 64-bit offset both work */
-#define F_UNLINK ((int (*)(const char *))0x0811b087u)
-#define F_RENAME ((int (*)(const char *, const char *))0x0811b2c3u)
-#define F_MKDIR ((int (*)(const char *))0x0811b153u)                           /* f_mkdir (SDMgr::MkDir calls it) */
-#define F_OPENDIR ((int (*)(void *, const char *))0x0811ad3du)                  /* f_opendir (f_findfirst calls it) */
-#define F_READDIR ((int (*)(void *, void *))0x0811ade7u)                        /* f_readdir (f_findnext calls it) */
-#define F_CLOSEDIR ((int (*)(void *))0x0811add3u)
+#define F_UNLINK ((int (*)(const char *))0x0811b67bu)
+#define F_RENAME ((int (*)(const char *, const char *))0x0811b8b7u)
+#define F_MKDIR ((int (*)(const char *))0x0811b747u)                           /* f_mkdir (SDMgr::MkDir calls it) */
+#define F_OPENDIR ((int (*)(void *, const char *))0x0811b331u)                  /* f_opendir (f_findfirst calls it) */
+#define F_READDIR ((int (*)(void *, void *))0x0811b3dbu)                        /* f_readdir (f_findnext calls it) */
+#define F_CLOSEDIR ((int (*)(void *))0x0811b3c7u)
 #define FNO_ATTRIB 12u             /* FILINFO: attributes; long name at +0x1A (f_findnext reads it there) */
 #define FNO_NAME 0x1au
 #define AM_DIR 0x10u
@@ -125,49 +128,49 @@
 #define FR_NO_FILE 4
 #define FR_NO_PATH 5
 #define FR_EXIST 8
-/* Keyboard: the stock name entry (UINameEntry, app + 0x1D120, built in the app set-up at 0x08134A08). The projects
+/* Keyboard: the stock name entry (UINameEntry, app + 0x1D120, built in the app set-up at 0x08135140). The projects
  * page opens it for Rename by setting its text and posting event 0xD0 up the view tree; when it is shown again it
- * asks GetText, which says whether a name was entered (read: 0x0813E25C, 0x0813E67E). */
-#define NE_SET_TEXT ((void (*)(uint8_t *, const char *))0x081405adu)            /* UINameEntry::SetText */
-#define NE_GET_TEXT ((int (*)(uint8_t *, char *))0x08140a5du)                   /* UINameEntry::GetText */
-#define POST_UP ((void (*)(uint8_t *, void *))0x0813a415u)                       /* UIView::PostEventUp */
+ * asks GetText, which says whether a name was entered (read: 0x0813E92C, 0x0813ED4E). */
+#define NE_SET_TEXT ((void (*)(uint8_t *, const char *))0x08140c7du)            /* UINameEntry::SetText */
+#define NE_GET_TEXT ((int (*)(uint8_t *, char *))0x0814112du)                   /* UINameEntry::GetText */
+#define POST_UP ((void (*)(uint8_t *, void *))0x0813aae5u)                       /* UIView::PostEventUp */
 #define EV_KEYBOARD 0xd0u
-#define EV_SENDER 0x08148664u      /* the word stock puts at +4 of the event */
+#define EV_SENDER 0x08148d20u      /* the word stock puts at +4 of the event */
 #define NE_IN_APP 0x1d120u
 /* Projects page (app + 0x28D60): its File menu is a UIButtonGroup filled by AddButton; Pack (0x22) and Clean
  * (0x23) have handlers in its event handler but no button (facts 2026-11-19). Stock Clean only saves; stock Pack
  * shows "Packing 0%" and waits for a card request that has no handler. */
 #define PROJ_IN_APP 0x28d60u
-#define ADD_BUTTON ((void (*)(uint8_t *, const char *, unsigned, unsigned))0x0813dd91u)
-#define SET_ENABLED ((void (*)(uint8_t *, unsigned, unsigned))0x0813dd5du)      /* UIButtonGroup::SetEnabledByTag */
+#define ADD_BUTTON ((void (*)(uint8_t *, const char *, unsigned, unsigned))0x0813e461u)
+#define SET_ENABLED ((void (*)(uint8_t *, unsigned, unsigned))0x0813e42du)      /* UIButtonGroup::SetEnabledByTag */
 #define GROUP_PER_COLUMN 0x1308u   /* buttons per column (stock 4: a fifth starts a second, off the screen's left) */
 #define PROJ_MENU 0x6e8u
-#define PROJ_SEL 0x614u            /* the highlighted row of the project list (FileList at 0x300172FC) */
-#define PROJ_LIST ((void *)0x300172fcu)
-#define PROJ_EVENT ((int (*)(uint8_t *, uint16_t *))0x0813e0c1u)                 /* UIProjectsPage::OnChildEvent */
-#define PROJ_BROADCAST ((void (*)(uint8_t *, uint16_t *))0x0813e5e9u)            /* UIProjectsPage::OnBroadcast */
-#define PROG_SET ((void (*)(uint8_t *, unsigned))0x0813ef39u)                    /* UIProgressDialog::SetPercent */
+#define PROJ_SEL 0x614u            /* the highlighted row of the project list (FileList at 0x300176B4) */
+#define PROJ_LIST ((void *)0x300176b4u)
+#define PROJ_EVENT ((int (*)(uint8_t *, uint16_t *))0x0813e791u)                 /* UIProjectsPage::OnChildEvent */
+#define PROJ_BROADCAST ((void (*)(uint8_t *, uint16_t *))0x0813ecb9u)            /* UIProjectsPage::OnBroadcast */
+#define PROG_SET ((void (*)(uint8_t *, unsigned))0x0813f609u)                    /* UIProgressDialog::SetPercent */
 #define PROJ_DIALOG 0x1f54u
-#define REQUEST_SAVE ((void (*)(uint8_t *, uint8_t *, unsigned))0x0811e641u)   /* PresetMgr::RequestSave */
+#define REQUEST_SAVE ((void (*)(uint8_t *, uint8_t *, unsigned))0x0811ec55u)   /* PresetMgr::RequestSave */
 #define BTN_DELETE 0x1cu
 #define BTN_PACK 0x22u
 #define BTN_CLEAN 0x23u
 #define EV_PACK_PCT 0x147u
 #define EV_PACK_DONE 0x148u
-#define CUR_PROJECT ((int (*)(uint8_t *, char *))0x0811e45bu)    /* PresetMgr::GetCurrentName: 1 when one is loaded */
+#define CUR_PROJECT ((int (*)(uint8_t *, char *))0x0811ea6fu)    /* PresetMgr::GetCurrentName: 1 when one is loaded */
 /* Clean: stock's OK on "Del unused WAVs?" saves the current project, then queues request 0x24 with its name, which
- * the card task's dispatcher has no case for (read: Session::IsCurrentPreset 0x08122478, PresetMgr::Request24
- * 0x0811ED20). Pads view serves it: pads_dispatch cleans that project's folder after the save. */
+ * the card task's dispatcher has no case for (read: Session::IsCurrentPreset 0x08122a78, PresetMgr::Request24
+ * 0x0811F334). Pads view serves it: pads_dispatch cleans that project's folder after the save. */
 #define REQ_CLEAN 0x24u
-/* Stock knob face (UIKnob::Draw, read: 0x0812808C): a 28 x 24 one-bit picture, 4 bytes a row, drawn white
+/* Stock knob face (UIKnob::Draw, read: 0x081287C4): a 28 x 24 one-bit picture, 4 bytes a row, drawn white
  * through the knob pixel call (Cobalt's theme_knob_pixel colours it); a pointer from 4 to 14 px from the centre,
  * angle (1 - value) x 3 pi / 2 - pi / 4, through the knob line call (theme_knob_line). */
-#define KNOB_BITMAP ((const uint8_t *)0x0814b3d4u)
-#define COSF ((float (*)(float))0x081426f1u)
-#define SINF ((float (*)(float))0x08142c45u)
+#define KNOB_BITMAP ((const uint8_t *)0x0814baacu)
+#define COSF ((float (*)(float))0x08142dc1u)
+#define SINF ((float (*)(float))0x08143315u)
 extern void theme_knob_pixel(uint8_t *surface, unsigned x, unsigned y, unsigned index);   /* Cobalt cm4 (defsym) */
 extern void theme_knob_line(const int *a, const int *b, unsigned index, uint8_t *surface);
-#define PRESET_MGR ((uint8_t *)0x30016fd0u)
+#define PRESET_MGR ((uint8_t *)0x30017388u)
 #define PM_READ_INDEX 0x120u       /* request ring read index */
 #define PM_CODE 0x14u              /* request being served: code */
 #define PM_NAME 0x18u              /* request being served: first string (project name) */
@@ -176,17 +179,17 @@ extern void theme_knob_line(const int *a, const int *b, unsigned index, uint8_t 
 #define REQ_LOAD 0x22u
 #define LOAD_SETTLE_MS 1500u
 #define PAD_OPEN_MS 15000u         /* unit 2026-11-18: with 12 takes opening, 3 s failed every pad on a real card */
-#define SESSION ((uint8_t *)0x300173d0u)
-#define STREAMER ((void *)0x3000ab38u)
+#define SESSION ((uint8_t *)0x30017798u)
+#define STREAMER ((void *)0x3000abe8u)
 #define CACHE ((volatile uint8_t *)0x30044270u)
 #define SC_DESC(k) (CACHE + 4u + (uint32_t)(k) * 0x18u)   /* cache block descriptors (StreamCache::Block) */
-#define MBOX_HOLDER (*(volatile uint32_t *)0x3000a894u)
-#define FILE_LIST ((void *)0x300172bcu)                                         /* PresetMgr scan result */
+#define MBOX_HOLDER (*(volatile uint32_t *)0x3000a930u)
+#define FILE_LIST ((void *)0x30017674u)                                         /* PresetMgr scan result */
 #define PUNCH_IN_APP 0x126000u                                                  /* Edit page: app + 0x126000 */
 #define ROOT_IN_APP 0x280u
 #define STATE_TAKES 0x1au
 #define STATE_EDIT 0x1du
-#define TAKES_VT 0x0814b510u        /* UITakesPage method table + 8 (an object's first word; measured: emulator) */
+#define TAKES_VT 0x0814bbe8u        /* UITakesPage method table + 8 (an object's first word; measured: emulator) */
 #define EV_KNOB 0x32u
 #define EV_SCAN_DONE 0x69u
 #define EV_HIDDEN 0xd3u
@@ -456,7 +459,8 @@ struct pv_ui {
     volatile uint8_t hold_n[PV_PADS], hold_ready[PV_PADS], hold_free[PV_PADS], hold_ch[PV_PADS];
     volatile uint8_t fmt_req[PV_PADS], fmt_res[PV_PADS];   /* file format check: screen asks (1), the card task
                                                         answers (2 good, 3 refused) */
-    volatile uint32_t spare_mem3;                    /* unused since 6o (the memory copy; kept: test offsets) */
+    volatile uint32_t resend_i;                      /* CPU performance (2026-12-08): the resend's next step, 0
+                                                        none; was spare_mem3, unused since 6o (offsets kept) */
     uint32_t box_shown, box_nudge;                   /* the message box: drawn last frame; last redraw request */
     uint16_t lvl_seen, arm;                          /* Load and Record: the input meter values last drawn; arm: the
                                                         pads armed on the grid (arm model, Roadmap 4), one bit each */
@@ -528,8 +532,9 @@ struct pv_ui {
         struct pv_cres { uint32_t ms, ovl, pg, tg, files_max, ch_max, rec_seen, pads_rec; } res[C_CYCLES];
         uint32_t nres, ncyc, rec_ms, gap_ms;       /* cycles to run (at most C_CYCLES), record time, gap */
     } cy;
-    uint32_t tnorm, tscanned, tscan, tpeak, tba, tbits;   /* 6r, card task: Normalize; the peak scan done; bytes still
-                                                        to scan; the largest sample magnitude; bytes a frame; bits */
+    uint32_t tnorm, tscanned, tscan, tpeak, tso, tbits;   /* 6r, card task: Normalize; the peak scan done; bytes still
+                                                        to scan; the largest sample magnitude; n2: the source's kept
+                                                        part's first byte mod 8 (T_AL); bits */
     float tgain;                                     /* 6r: the gain Normalize applies (-1 dB peak / tpeak) */
     /* 7a (pads_browse_m4.h): the file clipboard; preview; the keyboard's ^; the card task's folder jobs */
     char fc_path[256]; uint32_t fc_dir;              /* Copy: the file or folder; 1 a folder */
@@ -541,6 +546,11 @@ struct pv_ui {
     uint32_t tbase, tphase, tdepth; uint16_t tidx[8]; int32_t terr;
     uint32_t tother;                                 /* 7c, card task: files in the folder that are not WAV */
     const uint8_t *kl_page;                          /* 7c: the page shown when ^ went down */
+    /* CPU log (cpulog_shared.h; test builds, survey brief B1): card task only */
+    uint32_t cl_on, cl_fail, cl_off, cl_secs, cl_lost;
+    uint16_t cl_seq; int32_t cl_pos;
+    char cl_path[256];
+    char cl_line[128] __attribute__((aligned(8)));   /* written to the card: aligned, as write_buf */
 };
 enum { RP_NONE, RP_NAMING, RP_OPENING, RP_ARMED };   /* a pad's recording, interface side */
 enum { REC_MON_OFF = PV_MON_OFF, REC_MON_ON = PV_MON_ON, REC_MON_AUTO = PV_MON_AUTO };
@@ -877,9 +887,19 @@ static int card_behind(struct pv_ui *u) {
     msg(u, "Card overload");
     return 1;
 }
+/* Pads do not start recording with under 256 MB free (2026-12-15): the space stock keeps free for its own
+ * recordings (Session::UpdateRecordTime, 0x08123150: free bytes - 0x10000000). Free bytes: the session's 64-bit count,
+ * which the card task sends at the mount and after each file closes. A card filled while recording loses the take. */
+#define CARD_FREE ((const volatile uint32_t *)(SESSION + 0x73a8u))
+#define CARD_KEEP 0x10000000u
+static FN2 int card_low(struct pv_ui *u) {
+    if (CARD_FREE[1] || CARD_FREE[0] >= CARD_KEEP) return 0;
+    msg(u, "Card almost full");
+    return 1;
+}
 /* A launch or REC past the stream limit (Design, Stream bar, 2026-11-29): the header bar turns red and the message
  * box says so. */
-static void limit_refused(struct pv_ui *u) {
+static FN2 void limit_refused(struct pv_ui *u) {
     pv_backup_on();
     PV_IFACE->bar_red_until = GET_TICK() + 1500u;
     msg(u, "Stream limit: 12 of 12");
@@ -1341,7 +1361,7 @@ static void log_write(struct pv_ui *u) {
 static void cell_rect(unsigned i, int *r) {
     unsigned col = i & 3u, row = i >> 2;                      /* 6p: pad 1 bottom left, left to right, then upwards
                                                                  (blackbox, spec Screens and controls, Pad numbering;
-                                                                 2026-12-01); y counts up, so row 0 is at y 1 */
+                                                                  2026-12-01); y counts up, so row 0 is at y 1 */
     r[0] = 1 + (int)col * 64; r[1] = 1 + (int)row * 55; r[2] = CELL_W; r[3] = CELL_H;
 }
 
@@ -1954,9 +1974,10 @@ static uint32_t fm_off(struct pv_ui *u) {
     if (take_uses(full)) off |= 1u << FM_RENAME | 1u << FM_DELETE;   /* a take uses it (R4) */
     struct pv_pad4 *sp = &u->pad[u->sel];                     /* Trim (phase 4): the selected pad's own open file, not a
                                                                  take's (as Rename and Delete) */
-    if (sp->state == 2 && path_eq(sp->path, full) && !((off >> FM_RENAME) & 1u)) off &= ~(1u << FM_TRIM | 1u << FM_SAVE);   /* Normalize stays off (7f, 2026-12-04: it can
-                                                                  write noise over the file; Pads view Roadmap). Save:
-                                                                  phase 5, the Beat Count into the file */
+    if (sp->state == 2 && path_eq(sp->path, full) && !((off >> FM_RENAME) & 1u))
+        off &= ~(1u << FM_TRIM | 1u << FM_SAVE | 1u << FM_NORM);   /* Save: phase 5, the Beat Count into the file.
+                                                                  Normalize on again (n1; 7f-c14 had it off: it wrote
+                                                                  noise over the file) */
     return off;
 }
 /* Confirmation box (spec, third pass): the screen dark, the message box x 20-239 rows 150-189 grey, OK x 240-299;
@@ -2863,7 +2884,7 @@ static const uint32_t pads_vt[17] = {
 /* Instead of PcmStreamer::QueueDelete in Session::DeleteAsset (the takes page's Delete): the take goes, but a file
  * a pad uses stays on the card (review I1; as Clean keeps it, recording design R4). path: as DeleteAsset builds it
  * (project_dir_path; may start with a drive). */
-#define QUEUE_DELETE ((void (*)(void *, const char *))0x0810a5d9u)   /* PcmStreamer::QueueDelete */
+#define QUEUE_DELETE ((void (*)(void *, const char *))0x0810a9c5u)   /* PcmStreamer::QueueDelete */
 void pads_take_delete(void *streamer, const char *path) {
     struct pv_ui *u = ui();
     if (u && path) {
@@ -2943,9 +2964,9 @@ static const uint32_t arr_vt[17] = {
     (uint32_t)v_zero, (uint32_t)v_zero, (uint32_t)v_zero,
 };
 
-/* Instead of UIPunchPage::Layout (its call at 0x08130F20): stock, then the three columns 72 px wide and the
+/* Instead of UIPunchPage::Layout (its call at 0x08131658): stock, then the three columns 72 px wide and the
  * Arrangement column in the fourth place (the layout the REC column used, on the unit 2026-11-19). Stock lays the
- * columns out at the page's x and y, 95, 95 and 98 px wide, 144 px tall (read: 0x08130E24); a column keeps its
+ * columns out at the page's x and y, 95, 95 and 98 px wide, 144 px tall (read: 0x0813155C); a column keeps its
  * rectangle at +0x90, not in its view rectangle. */
 #define COL_H 144
 void pads_page_layout(uint8_t *page) {
@@ -2961,7 +2982,7 @@ void pads_page_layout(uint8_t *page) {
     VIEW_RECT(u->recv, r);
 }
 
-/* Instead of the timeline's Draw (class slot at 0x0814B950): stock, then on the Edit page a blue tag at the
+/* Instead of the timeline's Draw (class slot at 0x0814C028): stock, then on the Edit page a blue tag at the
  * start of each lane whose track plays its pads. Lanes are 4 px tall by default, too low for the word PADS: the
  * tag is a 12 x 4 px block at the start of the lane, over its first bar (stock draws a white marker in the 10 px
  * before it). */
@@ -3055,7 +3076,7 @@ static void pack_start(struct pv_ui *u, uint8_t *page) {
 }
 
 /* Instead of UIButtonGroup::AddButton for the projects page's last File menu item (Delete; its call at
- * 0x0813EBFA): stock, then Pack and Clean, whose handlers stock has but whose buttons it never adds. */
+ * 0x0813F2CA): stock, then Pack and Clean, whose handlers stock has but whose buttons it never adds. */
 void pads_proj_menu(uint8_t *group, const char *label, unsigned code, unsigned flags) {
     ADD_BUTTON(group, label, code, flags);
     if (code == BTN_DELETE) {
@@ -3064,15 +3085,15 @@ void pads_proj_menu(uint8_t *group, const char *label, unsigned code, unsigned f
         ADD_BUTTON(group, "Clean", BTN_CLEAN, flags);
     }
 }
-/* Instead of UIProjectsPage::OnChildEvent (class slot at 0x0814CB44): stock, then on Pack our packing (stock shows
+/* Instead of UIProjectsPage::OnChildEvent (class slot at 0x0814D224): stock, then on Pack our packing (stock shows
  * the "Packing" box and waits for a card request that has no handler). Clean is stock's: its confirmation, then a
  * save and request 0x24, which pads_dispatch serves. */
 int pads_proj_event(uint8_t *page, uint16_t *ev) {
     int r = PROJ_EVENT(page, ev);
     struct pv_ui *u = ui();
     if (u && ev[0] == 2u && (uint16_t)*(uint32_t *)(ev + 6) == BTN_PACK) pack_start(u, page);
-    /* Stock greys Pack always and Clean unless a session flag is set, when the menu opens (read: 0x0813E3F4-
-     * 0x0813E40E). Ours: both act on the loaded project, so both are enabled when it is the one highlighted. */
+    /* Stock greys Pack always and Clean unless a session flag is set, when the menu opens (read: 0x0813EAC4-
+     * 0x0813EADE). Ours: both act on the loaded project, so both are enabled when it is the one highlighted. */
     char cur[256], hl[256];
     cur[0] = hl[0] = 0;
     int on = CUR_PROJECT(PRESET_MGR, cur) && LIST_GET(PROJ_LIST, *(uint32_t *)(page + PROJ_SEL), hl) && cur[0] && path_eq(cur, hl);
@@ -3088,6 +3109,8 @@ void pads_construct(uint8_t *punch) {
     volatile struct pv_iface *f = PV_IFACE;
     f->magic = 0;                                               /* a pointer from an earlier boot is stale */
     f->bar_used = 0; f->bar_red_until = 0;                      /* nor the bar's values (review 2026-11-30 I-3) */
+    f->ht_on = 0; f->ht = HT_MAGIC;                             /* c4: nothing sent yet, so nothing known
+                                                                   (the filter: has_takes_m4.h) */
     struct pv_ui *u = (struct pv_ui *)EXT_MALLOC(sizeof(struct pv_ui));
     if (!u) return;
     uint8_t *b = (uint8_t *)u;
@@ -3096,7 +3119,7 @@ void pads_construct(uint8_t *punch) {
     *(const uint32_t **)u->view = pads_vt;
     u->root = punch - PUNCH_IN_APP + ROOT_IN_APP;
     ADD_CHILD(u->root, u->view);    /* as every stock page: App::HandleTouch finds a drag's and a lift's target
-                                       by id among the root's children (read: 0x08133DE8, UIView::FindById); the
+                                       by id among the root's children (read: 0x08134520, UIView::FindById); the
                                        root draws and hit-tests only the page shown */
     scopy(u->folder, "\\Samples", sizeof u->folder);         /* until a pad loads from somewhere (2c) */
     for (unsigned i = 0; i < PV_PADS; i++) pad_defaults(&u->pad[i], i);   /* each row of pads on tracks 1-4 */
@@ -3487,7 +3510,7 @@ static int rec_key(struct pv_ui *u) {
         if ((am >> i) & 1u) pick[u->pad[i].track < PV_TRACKS ? u->pad[i].track : 0u] = i;
     if (am && (u->act || job_busy(u))) { msg(u, "File action running"); return 1; }   /* a file action may reload or
                                                                   clear pads when it ends (review 2026-11-27 3l m2) */
-    if (card_behind(u)) return 1;
+    if (card_behind(u) || (am && card_low(u))) return 1;
     unsigned streaming = 0;                                   /* pads playing from the card */
     for (unsigned j = 0; j < PV_PADS; j++)
         if (u->pad[j].state == 2 && (u->pad[j].playing || PV_TRK->pad_state[j] != PV_PS_STOPPED)) streaming = 1;
@@ -3587,8 +3610,8 @@ static void fmt_card(struct pv_ui *u) {
  * FreeBlocksOf of that id frees it), state 2 (AllocBlock skips states 2 and 3). Taken only while 32 blocks besides
  * stay free or reusable, so stock never runs short. Descriptor (cache + 4 + 0x18 index): +0 SDRAM address,
  * +4 block number, +8 last use, +0xC valid samples, +0x10 stream id, +0x12 partner, +0x14 state, +0x15 right half. */
-#define ALLOC_BLOCK ((uint16_t (*)(volatile uint8_t *))0x0810c0f5u)          /* StreamCache::AllocBlock */
-#define FREE_BLOCKS_OF ((void (*)(volatile uint8_t *, unsigned))0x0810c07du)  /* StreamCache::FreeBlocksOf */
+#define ALLOC_BLOCK ((uint16_t (*)(volatile uint8_t *))0x0810c421u)          /* StreamCache::AllocBlock */
+#define FREE_BLOCKS_OF ((void (*)(volatile uint8_t *, unsigned))0x0810c3a7u)  /* StreamCache::FreeBlocksOf */
 static unsigned cache_spare(void) {
     unsigned n = 0;
     for (unsigned k = 0; k < 288u; k++) {
@@ -3807,13 +3830,13 @@ static void rec_tick(struct pv_ui *u, uint32_t now) {
  * 150-189, the whole width (the stock OK button's place too; no button); white text from x 26, the large font's
  * 16-row cell at rows 162-177; the small font, centred on that cell, when the large does not fit; cut at a whole
  * character. Colours from the stock palette (the theme's): 1 the box, 15 the text (the screenshot's ink reads
- * 255). Font: the stock one (descriptor 0x300000C8: data, width, height; rows of (width + 7) / 8 bytes, most
- * significant bit first, from the top; 2x draws each dot 2 x 2. Read: Font::DrawChar2x 0x0813699C, Font::DrawChar
- * 0x081367D0). Frame buffer rows run top-down (as Cobalt's cm4_cpu.c draws). */
-#define STOCK_FLIP ((void (*)(void *, int, int, int))0x0810134du)                /* Display::FlipBuffer */
-#define BACK_BUFFER ((const uint8_t *(*)(void *, int))0x0810139bu)               /* Display::BackBuffer */
-#define STOCK_FONT ((const volatile uint8_t *)0x300000c8u)
-#define STOCK_PALETTE ((const volatile uint32_t *)0x0814d230u)                   /* blue, green, red, alpha */
+ * 255). Font: the stock one (descriptor 0x300000D0: data, width, height; rows of (width + 7) / 8 bytes, most
+ * significant bit first, from the top; 2x draws each dot 2 x 2. Read: Font::DrawChar2x 0x0813706C, Font::DrawChar
+ * 0x08136EA0). Frame buffer rows run top-down (as Cobalt's cm4_cpu.c draws). */
+#define STOCK_FLIP ((void (*)(void *, int, int, int))0x08101431u)                /* Display::FlipBuffer */
+#define BACK_BUFFER ((const uint8_t *(*)(void *, int))0x0810147fu)               /* Display::BackBuffer */
+#define STOCK_FONT ((const volatile uint8_t *)0x300000d0u)
+#define STOCK_PALETTE ((const volatile uint32_t *)0x0814d918u)                   /* blue, green, red, alpha */
 #define BOX_X 20u
 #define BOX_Y 150u
 #define BOX_W 280u
@@ -3940,21 +3963,28 @@ void pads_tick(void *watchdog) {
     }
     if (now - u->last_send > 1000u) {                         /* resend: a dropped message is repaired */
         u->last_send = now;
-        for (unsigned i = 0; i < PV_PADS; i++)
+        u->resend_i = 1;
+    }
+    if (u->resend_i) {                                        /* CPU performance (2026-12-08): one pad per screen
+                                                                  pass, not all at once: a burst of messages made one
+                                                                  audio block a second about 25% heavier (emulator) */
+        unsigned i = u->resend_i - 1u;
+        if (i < PV_PADS) {
             if (u->pad[i].state == 2 || u->pad[i].playing) { send_set0(u, i); send_play(u, i); }   /* a
                                                                   pad playing its hold while its file opens (dead-man) */
-        for (unsigned k = 0; k < 4u; k++) {                   /* phase 4 settings: four pads a second (the node takes
-                                                                  64 messages a block; Firmware facts) */
-            unsigned i = u->ext_rr++ & 15u;
-            if (u->pad[i].state == 2 || u->pad[i].playing) send_ext(u, i);
-        }
-        for (unsigned i = 0; i < PV_PADS; i++)
             if (u->rec[i].phase == RP_ARMED) { send_set0(u, i); rec_send(u, i); }   /* the track comes with the
                                                                   settings: the audio side records that track */
-        if (u->cmd_value) send(PV_MSG_CMD, u->cmd_value);     /* same serial: acted on once */
-        send(PV_MSG_FOCUS, u->focus_sent);
-        send(PV_MSG_LR, u->lr_sent);
-        send(PV_MSG_BOOT, u->boot);
+        } else if (i < PV_PADS + 4u) {                        /* phase 4 settings: four pads a second (the node takes
+                                                                  64 messages a block; Firmware facts) */
+            unsigned j = u->ext_rr++ & 15u;
+            if (u->pad[j].state == 2 || u->pad[j].playing) send_ext(u, j);
+        } else {
+            if (u->cmd_value) send(PV_MSG_CMD, u->cmd_value); /* same serial: acted on once */
+            send(PV_MSG_FOCUS, u->focus_sent);
+            send(PV_MSG_LR, u->lr_sent);
+            send(PV_MSG_BOOT, u->boot);
+        }
+        u->resend_i = i + 2u > PV_PADS + 5u ? 0u : i + 2u;
     }
     uint32_t seq = u->load_seq;
     if (seq != u->reset_seq) { u->reset_seq = seq; pads_reset(u); }   /* the old project's pads stop at once */
@@ -4150,6 +4180,15 @@ static void norm_peak(struct pv_ui *u, const uint8_t *b, uint32_t n) {
     u->tpeak = pk;
 }
 #define NORM_TARGET 0.891250938f   /* -1 dB of full scale (2026-12-02) */
+/* n2: Trim's card transfers. FatFs moves the whole blocks of a read or write straight between the card and the
+ * caller's buffer, at buffer + (bytes to the file's next block boundary); the card DMA puts a transfer on an address
+ * that is not a multiple of 4 one to three bytes early (2026-11-19). 6r-7f read 4,095-byte pieces from the
+ * source's data start: most blocks landed at odd addresses, and Normalize wrote noise (2026-12-04). So each piece is
+ * read to write_buf + (its file position mod 8) and written from write_buf + (that position mod 8): the whole blocks
+ * then sit on 8-byte boundaries. T_PIECE is whole frames of every format (2, 3, 4, 6, 8 bytes) and a multiple of 8, so
+ * the source stays at tso mod 8 and the destination at 44 mod 8 = 4 (T_AL) piece after piece. */
+#define T_PIECE 4080u
+#define T_AL 4u
 /* Card task, Trim (phase 4): frames trim_s ... trim_s + trim_n - 1 of job.src into job.dst (a new PCM WAV of the same
  * format, no other chunks), then job.dst replaces job.src. Done over passes of up to 32 KB, as a copy. The audio before
  * the kept part is read and passed over (no seek function is mapped). Save is Trim of the whole file. Normalize (6r)
@@ -4158,15 +4197,15 @@ static void norm_peak(struct pv_ui *u, const uint8_t *b, uint32_t n) {
 static int job_trim(struct pv_ui *u, int *err) {
     if (u->job_phase == 2u) {                                 /* 6r: the peak scan */
         int r = 0;
-        uint32_t ch = 4096u - 4096u % u->tba;                 /* whole frames */
         for (unsigned k = 0; k < 8u && !r && (u->tskip || u->tscan); k++) {
             unsigned got = 0;
-            uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tscan < ch ? u->tscan : ch);
-            r = F_READ(u->fil_s, u->write_buf, want, &got);
+            uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tscan < T_PIECE ? u->tscan : T_PIECE);
+            uint8_t *b = (uint8_t *)u->write_buf + (u->tskip ? 0u : u->tso);   /* n2: the skip from 0 in 4 KB steps */
+            r = F_READ(u->fil_s, b, want, &got);
             if (!r && got != want) r = -7;
             if (r) break;
             if (u->tskip) { u->tskip -= got; continue; }
-            norm_peak(u, (const uint8_t *)u->write_buf, got);
+            norm_peak(u, b, got);
             u->tscan -= got;
         }
         if (!r && (u->tskip || u->tscan)) return 0;
@@ -4208,12 +4247,14 @@ static int job_trim(struct pv_ui *u, int *err) {
         uint32_t n = u->trim_n, avail = dlen / ba;
         if (u->trim_s >= avail) { F_CLOSE(u->fil_s); *err = -7; return 1; }
         if (n > avail - u->trim_s) n = avail - u->trim_s;
+        uint32_t at = doff + u->trim_s * ba;                  /* byte of the source where the kept part begins */
+        u->tso = at & 7u;
         if (u->tnorm && !u->tscanned) {                       /* 6r: the scan first, from the source's start */
             F_CLOSE(u->fil_s);
             r = F_OPEN(u->fil_s, u->job.src, FA_READ);
             if (r) { *err = r; return 1; }
-            u->tba = ba; u->tbits = bits; u->tpeak = 0;
-            u->tskip = doff + u->trim_s * ba; u->tscan = n * ba;
+            u->tbits = bits; u->tpeak = 0;
+            u->tskip = at; u->tscan = n * ba;
             u->job_phase = 2;
             return 0;
         }
@@ -4236,36 +4277,28 @@ static int job_trim(struct pv_ui *u, int *err) {
         #undef T32
         unsigned done = 0;
         if (F_WRITE(u->fil_d, w, k, &done) || done != k) { F_CLOSE(u->fil_d); F_CLOSE(u->fil_s); F_UNLINK(u->job.dst); *err = -2; return 1; }
-        uint32_t at = doff + u->trim_s * ba;                  /* byte of the source where the kept part begins */
         u->tcopy = bytes;
         u->tbytes = bytes;
-        if (u->tnorm) {                                       /* 6r: from the source's start again, whole frames */
-            F_CLOSE(u->fil_s);
-            r = F_OPEN(u->fil_s, u->job.src, FA_READ);
-            if (r) { F_CLOSE(u->fil_d); F_UNLINK(u->job.dst); *err = r; return 1; }
-            u->tskip = at;
-        } else if (at < got) {                                       /* part of it is in the buffer already */
-            uint32_t m = got - at < bytes ? got - at : bytes;
-            for (uint32_t j = 0; j < m; j++) u->write_buf[j] = u->write_buf[at + j];   /* to the aligned start: FatFs
-                                                                  hands whole blocks to the card from it (L-193) */
-            if (F_WRITE(u->fil_d, u->write_buf, m, &done) || done != m) { F_CLOSE(u->fil_d); F_CLOSE(u->fil_s); F_UNLINK(u->job.dst); *err = -2; return 1; }
-            u->tcopy -= m;
-            u->tskip = 0;
-        } else u->tskip = at - got;
+        F_CLOSE(u->fil_s);                                    /* from the source's start again (n2: also for Trim) */
+        r = F_OPEN(u->fil_s, u->job.src, FA_READ);
+        if (r) { F_CLOSE(u->fil_d); F_UNLINK(u->job.dst); *err = r; return 1; }
+        u->tskip = at;
         u->job_phase = 1;
         return 0;
     }
     int r = 0;
-    uint32_t cmax = u->tnorm ? 4096u - 4096u % u->tba : 4096u;   /* 6r: whole frames to scale */
     for (unsigned k = 0; k < 8u && !r && (u->tskip || u->tcopy); k++) {
         unsigned got = 0, done = 0;
-        uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tcopy < cmax ? u->tcopy : cmax);
-        r = F_READ(u->fil_s, u->write_buf, want, &got);
+        uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tcopy < T_PIECE ? u->tcopy : T_PIECE);
+        uint8_t *b = (uint8_t *)u->write_buf, *s = b + (u->tskip ? 0u : u->tso);
+        r = F_READ(u->fil_s, s, want, &got);
         if (!r && got != want) r = -7;                        /* the file is shorter than its header says */
         if (r) break;
         if (u->tskip) { u->tskip -= got; continue; }
-        if (u->tnorm) norm_buf(u, (uint8_t *)u->write_buf, got);
-        r = F_WRITE(u->fil_d, u->write_buf, got, &done);
+        if (u->tnorm) norm_buf(u, s, got);
+        if (u->tso < T_AL) for (uint32_t j = got; j--;) b[T_AL + j] = s[j];   /* n2: to T_AL, as the destination */
+        else if (u->tso > T_AL) for (uint32_t j = 0; j < got; j++) b[T_AL + j] = s[j];
+        r = F_WRITE(u->fil_d, b + T_AL, got, &done);
         if (!r && done != got) r = -2;
         u->tcopy -= got;
     }
@@ -4323,17 +4356,21 @@ static void job_run(struct pv_ui *u) {
 }
 
 /* 1: the file at path holds needle (case ignored); 0: it does not, or there is no such file; -1: it could not be
- * read. Read in 2 KB pieces into write_buf, each keeping the needle's length less one from the piece before. */
+ * read. Read in 2 KB pieces into write_buf, each keeping the needle's length less one from the piece before. n2:
+ * every piece lands at write_buf + 256, the kept bytes just before it (7a-c14 read to write_buf + keep: the card
+ * DMA put those blocks up to 3 bytes early , which could lose a name across a piece's start and let Clean
+ * delete a file in use). */
 static int file_has(struct pv_ui *u, const char *path, const char *needle) {
     int r = F_OPEN(u->fil, path, FA_READ);
     if (r == FR_NO_FILE || r == FR_NO_PATH) return 0;
     if (r) return -1;
     unsigned nl = slen(needle), keep = 0, found = 0;
-    char *b = u->write_buf;
+    char *const r0 = u->write_buf + 256;                       /* 8-byte aligned; keep is at most 254 */
     if (!nl || nl > 255u) { F_CLOSE(u->fil); return -1; }
     for (;;) {
         unsigned got = 0;
-        if (F_READ(u->fil, b + keep, 2048u, &got)) { F_CLOSE(u->fil); return -1; }
+        if (F_READ(u->fil, r0, 2048u, &got)) { F_CLOSE(u->fil); return -1; }
+        char *b = r0 - keep;
         unsigned n = keep + got;
         for (unsigned k = 0; k + nl <= n && !found; k++) {
             unsigned m = 0;
@@ -4342,10 +4379,24 @@ static int file_has(struct pv_ui *u, const char *path, const char *needle) {
         }
         if (found || !got) break;
         keep = nl - 1u < n ? nl - 1u : n;
-        for (unsigned k = 0; k < keep; k++) b[k] = b[n - keep + k];
+        for (unsigned k = 0; k < keep; k++) (r0 - keep)[k] = b[n - keep + k];   /* forward: the source lies above */
     }
     F_CLOSE(u->fil);
     return (int)found;
+}
+/* src as stock writes names in assets.xml: & as &amp;, ' as &apos; (FAT names cannot hold " < >); 0 when it fits
+ * in cap, -1 when not (Clean then stops, deleting nothing). */
+static int xml_escape(char *dst, const char *src, unsigned cap) {
+    unsigned n = 0;
+    for (; *src; src++) {
+        const char *e = *src == '&' ? "&amp;" : *src == '\'' ? "&apos;" : 0;
+        do {
+            if (n + 2u > cap) return -1;
+            dst[n++] = e ? *e++ : *src;
+        } while (e && *e);
+    }
+    dst[n] = 0;
+    return 0;
 }
 static int is_wav(const char *n) {
     unsigned l = slen(n);
@@ -4397,7 +4448,11 @@ static int clean_dir(struct pv_ui *u, const char *sub, unsigned *nsub) {
             if (sub[0]) { put(needle, "\\"); sappend(needle, sub, sizeof needle); }
             sappend(needle, "\\", sizeof needle);
             sappend(needle, nm, sizeof needle);
-            int ka = file_has(u, u->apath, needle), kc = file_has(u, u->cfile, needle);
+            char esc[256];                                     /* stock writes assets.xml names escaped (& as &amp;,
+                                                                  ' as &apos;): search it for that form (review
+                                                                  2026-12-11 trunk C1: Clean deleted such takes) */
+            int ka = xml_escape(esc, needle, sizeof esc) ? -1 : file_has(u, u->apath, esc);
+            int kc = file_has(u, u->cfile, needle);
             if (ka < 0 || kc < 0) { r = -1; break; }
             if (ka || kc || pads_hold(u, folder, nm)) continue;
             scopy(u->dels[n++], nm, 64);
@@ -4438,6 +4493,79 @@ static void clean_project(struct pv_ui *u, const char *project) {
     u->clean_seq = u->clean_seq + 1u;
 }
 
+#ifndef TANZ_CPULOG
+#define TANZ_CPULOG 0   /* the CPU log: test builds only (CPULOG=1 ./build.sh); none in releases (2026-12-11,
+                           review 2026-12-11 trunk I1) */
+#endif
+#if TANZ_CPULOG
+/* CPU log (cpulog_shared.h; survey brief B1). Card task, each pass: when the audio side has published a new second
+ * and the transport position moved since the last one (the transport runs), append one line to cpulog-<n>.txt in
+ * the loaded project's folder; a new file (first free n) each time the transport starts. A failed card call stops
+ * the log until the transport starts again. */
+static int cl_append(struct pv_ui *u, const char *txt, uint32_t len) {
+    int r = F_OPEN(u->fil, u->cl_path, FA_WRITE);
+    if (r) return r;
+    unsigned done = 0;
+    r = F_LSEEK(u->fil, u->cl_off, u->cl_off, 0);
+    if (!r && (F_WRITE(u->fil, txt, len, &done) != 0 || done != len)) r = -2;
+    if (F_CLOSE(u->fil) != 0 && !r) r = -3;
+    if (!r) u->cl_off += len;
+    return r;
+}
+/* A new file cpulog-<n>.txt (first free n) with its header line; 0 when done. */
+FN2 static int cl_newfile(struct pv_ui *u) {
+    if (slen(u->t.ldir) > 230u) return -1;
+    unsigned n = 1;
+    for (; n < 100u; n++) {
+        char *q = u->cl_path; scopy(q, u->t.ldir, 256); q += slen(q);
+        q = put(q, "/cpulog-"); q = fmt_u(q, n); put(q, ".txt");
+        int e = F_OPEN(u->fil, u->cl_path, FA_READ);
+        if (e == 0) { F_CLOSE(u->fil); continue; }
+        if (e != FR_NO_FILE) return e;
+        break;
+    }
+    if (n >= 100u) return -1;
+    if (F_OPEN(u->fil, u->cl_path, FA_WRITE | FA_CREATE_ALWAYS) != 0) return -1;
+    F_CLOSE(u->fil);
+    u->cl_off = 0; u->cl_secs = 0; u->cl_lost = 0; u->cl_on = 1;
+    static const char hdr[] = "sec blocks avg peak usb_irq usb_refused usb_failed usb_unplug t_part1 t_part2 lost\n";
+                                                              /* avg, peak: tenths of a percent; t_*: the c12 timers in
+                                                                 cycles per block (render start, gain loop, render end;
+                                                                 hook before | after the stock player << 16; c5t parts
+                                                                 1 and 2); the old names (n80 ... pmax) did not say this
+                                                                 (review 2026-12-11 trunk I1) */
+    return cl_append(u, hdr, sizeof hdr - 1u);
+}
+static void cpulog_card(struct pv_ui *u) {
+    volatile struct cpulog_rec *v = CPULOG_REC;
+    if (v->magic != CPULOG_MAGIC) return;
+    uint16_t seq = v->seq;
+    if (seq == u->cl_seq) return;
+    struct cpulog_rec r;
+    r.blocks = v->blocks; r.avg = v->avg; r.peak = v->peak;
+    r.pmin = v->pmin; r.pmax = v->pmax;
+    if (v->seq != seq) return;                               /* published while copying: next pass */
+    uint32_t lost = (uint16_t)(seq - u->cl_seq - 1u);
+    u->cl_seq = seq;
+    int32_t pos = PV_XPORT->pos;
+    int moving = pos != u->cl_pos;
+    u->cl_pos = pos;
+    if (!moving || !u->t.ldir[0]) { u->cl_on = 0; u->cl_fail = 0; return; }
+    if (u->cl_fail) return;
+    char *q;
+    if (!u->cl_on) {                                          /* the transport started: a new file */
+        if (cl_newfile(u)) { u->cl_fail = 1; return; }
+        lost = 0;
+    }
+    u->cl_lost += lost;
+    uint32_t f[11] = {++u->cl_secs, r.blocks, r.avg, r.peak, USBH_LOG->irqs, USBH_LOG->naks, USBH_LOG->errs, USBH_LOG->drops,   /* usbh_log.h */
+                      (uint32_t)r.pmin << 4, (uint32_t)r.pmax << 4, lost};
+    q = u->cl_line;
+    for (unsigned k = 0; k < 11u; k++) { q = fmt_u(q, f[k]); *q++ = k < 10u ? ' ' : '\n'; }
+    if (cl_append(u, u->cl_line, (uint32_t)(q - u->cl_line))) u->cl_fail = 1;
+}
+#endif
+
 /* Card task (instead of project_request_dispatch in PcmStreamer::Run, which it calls first): after a project
  * save, write pads.txt into the project folder; after a project load, read it for the screen task. */
 void pads_dispatch(uint8_t *pm, uint32_t a, uint32_t b, uint32_t c) {
@@ -4449,6 +4577,9 @@ void pads_dispatch(uint8_t *pm, uint32_t a, uint32_t b, uint32_t c) {
     if (u && pm == PRESET_MGR) rec_card(u);                  /* recording names and streams (phase 3) */
     if (u && pm == PRESET_MGR) hold_card(u);                 /* held recording starts: free (Stream bar) */
     if (u && pm == PRESET_MGR) wave_card(u);                 /* the Waveform picture's summary (phase 4) */
+#if TANZ_CPULOG
+    if (u && pm == PRESET_MGR) cpulog_card(u);               /* CPU log (test builds only, survey brief B1) */
+#endif
     if (*(volatile uint32_t *)(pm + PM_READ_INDEX) == before) return;   /* no request served */
     if (!u || pm != PRESET_MGR) return;
     uint8_t code = pm[PM_CODE];
@@ -4517,7 +4648,7 @@ void pads_new_project(uint8_t *session, void *name) {
     NEW_PROJECT(session, name);
 }
 
-/* Instead of Session::HandleTransportCommand in ui_event_drain (its call at 0x081266DA, right after the node event
+/* Instead of Session::HandleTransportCommand in ui_event_drain (its call at 0x08126E12, right after the node event
  * call with the same event): skipped for a key pads_node_event consumed (REC refused on the Pads page; B on the
  * Pads page), so stock neither records, opens its "No tracks enabled for recording" screen, nor acts on B
  * (fixes review 2026-11-19 I-A). */
@@ -4532,7 +4663,7 @@ void pads_transport_cmd(uint8_t *session, uint16_t *ev) {
 }
 
 /* Instead of SetTransportState(session, 0x1A, 0) when EDIT is pressed on the Edit page. */
-/* Instead of the stock EDIT's SetTransportState(Edit) call in Session::OnNodeEvent (0x08123BB0, when the page shown
+/* Instead of the stock EDIT's SetTransportState(Edit) call in Session::OnNodeEvent (0x081241DC, when the page shown
  * is not Edit): Pads view opens first (2026-11-30), with the Edit state set as before; EDIT there opens the
  * stock Edit page (pads_edit_again), and EDIT on the Edit page Pads view again. */
 void pads_edit_first(uint8_t *session, unsigned state, unsigned a, unsigned b) {
@@ -4541,7 +4672,7 @@ void pads_edit_first(uint8_t *session, unsigned state, unsigned a, unsigned b) {
     SET_STATE(session, state, a, b);                         /* stock then selects the Edit page (page command 0xCE),
                                                                  which pads_select_edit turns into the Pads page */
 }
-/* Instead of UIRoot::SetScreen in BlueboxApp::Update's page command 0xCE (0x081347AA; the one place stock shows the
+/* Instead of UIRoot::SetScreen in BlueboxApp::Update's page command 0xCE (0x08134EE2; the one place stock shows the
  * Edit page, measured: emulator trace 2026-11-30): after EDIT from another page, the Pads page in its place, the way
  * stock shows any page, so no frame of Edit is drawn (unit 2026-11-30: one frame showed when the Pads page followed
  * a pass later). Every other route to the Edit page is stock's. */
@@ -4554,7 +4685,7 @@ void pads_edit_again(uint8_t *session, unsigned state, unsigned a, unsigned b) {
     struct pv_ui *u = ui();
     if (!u || state != STATE_TAKES) { SET_STATE(session, state, a, b); return; }
     if (u->shown && u->mode != V_GRID) {                       /* EDIT in a pad screen, the browser or the picker:
-                                                                  back to the pads (as stock FX pages) */
+                                                                  back to the pads (the owner; as stock FX pages) */
         u->mode = V_GRID; u->menu = 0; u->confirm = CF_NONE; u->dirty = 1;
     } else if (u->shown) SET_STATE(session, STATE_EDIT, 0, 0);  /* EDIT on the pads: back to Edit */
     else SET_SCREEN(u->root, u->view);
@@ -4576,13 +4707,13 @@ static void key_a(struct pv_ui *u) {
     u->dirty = 1;
 }
 
-/* Instead of the projects page's calls of Session's project Delete (0x08122F50, request 0x16) and Rename
- * (0x08122468, request 0x13): refused while a pad records; the page then says "Pad recording" (review 2026-11-27
+/* Instead of the projects page's calls of Session's project Delete (0x0812357C, request 0x16) and Rename
+ * (0x08122a68, request 0x13): refused while a pad records; the page then says "Pad recording" (review 2026-11-27
  * 3m I2: a delete removed the open recording's file and left lost clusters). */
 /* Stock's addresses; tools/make_release.py writes Cobalt's pc_delete / pc_rename here (they call stock after their
  * scene-map work), since Cobalt patches the same two calls. */
-const volatile uint32_t pads_pc_delete_target = 0x08122f51u;
-const volatile uint32_t pads_pc_rename_target = 0x08122469u;
+const volatile uint32_t pads_pc_delete_target = 0x0812357du;
+const volatile uint32_t pads_pc_rename_target = 0x08122a69u;
 #define PROJ_DELETE ((void (*)(uint8_t *, const char *))pads_pc_delete_target)
 #define PROJ_RENAME ((void (*)(uint8_t *, const char *, const char *))pads_pc_rename_target)
 static int proj_refused(void) {
@@ -4596,7 +4727,7 @@ void pads_proj_delete(uint8_t *session, const char *name) {
     if (proj_refused()) return;
     PROJ_DELETE(session, name);
 }
-#define REQUEST_BUILD_LIST ((void (*)(uint8_t *))0x0811e491u)   /* PresetMgr::RequestBuildList (request 0xF) */
+#define REQUEST_BUILD_LIST ((void (*)(uint8_t *))0x0811eaa5u)   /* PresetMgr::RequestBuildList (request 0xF) */
 void pads_proj_rename(uint8_t *session, const char *old, const char *name) {
     if (proj_refused()) {                                     /* stock emptied the list rows when the keyboard closed
                                                                   and refills them after a rename: ask for the list,
@@ -4615,7 +4746,7 @@ void pads_transport_cmd(uint8_t *session, uint16_t *ev);
  * REC press brings (measured: emulator, 6p, the 24 bytes pads_node_event received: f4 00 14 08 64 86 14 08, 0, 8,
  * 0, 0; then the same with f5). */
 static void cy_key(uint32_t code) {
-    uint32_t ev[6] __attribute__((aligned(4))) = {0x08140000u | code, 0x08148664u, 0, 8u, 0, 0};   /* as received:
+    uint32_t ev[6] __attribute__((aligned(4))) = {0x08140000u | code, 0x08148d20u, 0, 8u, 0, 0};   /* as received:
                                                     code; the next three words as the REC press carried them */
     pads_node_event(SESSION, (uint16_t *)ev);
     pads_transport_cmd(SESSION, (uint16_t *)ev);
@@ -4771,6 +4902,62 @@ static void cy_tick(struct pv_ui *u, uint32_t now) {
     }
 }
 
+/* MIDI control (2026-12-16): the MIDI side (pc_m4.c, ml_*) asks for what a touch does. v for PR_PLAY: press 1,
+ * release 0; PR_STEP: pads to move the selection; PR_LEVEL: tenths of a dB. Returns 1 when done (PR_LEVELOF: the
+ * level; PR_GRID: the selected pad + 1 while the grid with the level bar is shown, + 256 beside another panel). */
+enum { PR_PLAY, PR_STEP, PR_RECORD, PR_CLEAR, PR_LEVEL, PR_LEVELOF, PR_GRID, PR_SELECT, PR_WAITS, PR_SEL };
+#define FN3 __attribute__((noinline, section(".cave3")))   /* MIDI control (pads4.ld) */
+static FN3 void remote_play(struct pv_ui *u, unsigned i, int press) {
+    struct pv_pad4 *p = &u->pad[i];
+    uint32_t g = u->gate_pad;                                  /* the pad a finger holds stays its own */
+    if (p->playing && PV_TRK->pad_state[i] == PV_PS_STOPPED && GET_TICK() - p->since > 500u) p->playing = 0;   /* as
+                                                                  v_collect, which runs only while the page shows */
+    if (press && u->rec[i].phase != RP_NONE) rec_end(u, i, PV_RA_END);
+    else if (p->state == 2 && (press || p->mode == M_GATE)) launch(u, i, press);
+    u->gate_pad = g;
+}
+/* Record into pad i, an empty one only; again: end at the next Rec Quant point (blackbox). Only this pad, whatever else
+ * is armed. Refusals as REC's (rec_key). */
+static FN3 void remote_record(struct pv_ui *u, unsigned i) {
+    u->sel = i;
+    if (u->rec[i].phase != RP_NONE) { rec_end(u, i, PV_RA_END); return; }
+    if (u->pad[i].path[0] || u->pad[i].state || (u->t.state != T_IDLE && u->t.state != T_DONE)) return;
+    if (u->act || job_busy(u)) { msg(u, "File action running"); return; }
+    if (card_behind(u) || card_low(u)) return;
+    unsigned t = u->pad[i].track < PV_TRACKS ? u->pad[i].track : 0u, rch[PV_TRACKS];
+    int src = NODE_GET(CH_PARAMS(t), 0x112);
+    if (src <= 0) { banner(u, "Track ", t + 1u, " has no input"); return; }
+    for (unsigned j = 0; j < PV_PADS; j++)                    /* one pad per track records, as one arms (review
+                                                                 2026-12-16 M2) */
+        if (u->rec[j].phase != RP_NONE && u->pad[j].track == u->pad[i].track) { rec_locked(u, j); return; }
+    for (unsigned k = 0; k < PV_TRACKS; k++) {
+        int in = u->stby && NODE_GET(CH_PARAMS(k), 0x162) ? NODE_GET(CH_PARAMS(k), 0x112) : 0;   /* stock's standby is
+                                                                 on: PLAY starts its takes too (M1) */
+        rch[k] = (k == t ? src_channels(src) : 0u) + (in > 0 ? src_channels(in) : 0u);
+    }
+    if (rec_load(u, rch, 1u << i) + take_rec_cost() > PV_LIMIT_CH) { limit_refused(u); return; }
+    rec_arm(u, i, src);
+}
+FN3 int pads_remote(unsigned op, unsigned i, int v) {
+    struct pv_ui *u = ui();
+    if (!u || i >= PV_PADS) return 0;
+    if (op == PR_LEVELOF) return u->pad[i].db10;
+    if (op == PR_GRID) return u->shown && u->mode == V_GRID ? (int)(u->sel + 1u + (u->panel ? 256u : 0u)) : 0;
+    if (op == PR_SEL) return (int)(u->sel + 1u);
+    if (op == PR_WAITS) return u->rec[i].phase == RP_NONE ? 0 : u->rec[i].phase == RP_ARMED ? 2 : 1;
+    if (op == PR_STEP || op == PR_SELECT) {
+        if (op == PR_STEP) i = (unsigned)((int)u->sel + v) & 15u;
+        u->sel = i;
+    } else {
+        if (op == PR_PLAY) remote_play(u, i, v);
+        else if (op == PR_RECORD) remote_record(u, i);
+        else if (op == PR_LEVEL) set_level(u, i, v);
+        else if (op == PR_CLEAR && !card_locked(u) && !rec_locked(u, i)) { u->sel = i; cb_clear(u, i); }
+    }
+    u->dirty = 1;
+    return (int)(u->sel + 1u);
+}
+
 /* Instead of Session::OnNodeEvent in ui_event_drain. On the Pads page: A as key_a; B opens the browser on the
  * selected pad's file and is not passed to stock (stock B would open the takes page); REC is refused until phase
  * 3 (the page decides what REC records: on the Pads page pads, on every other page takes, stock). STOP, on any
@@ -4792,7 +4979,8 @@ void pads_node_event(uint8_t *session, uint16_t *ev) {
         u->rec_skip = GPIO_B;                                 /* nor its transport command */
         return;
     }
-    if (u && !u->shown && ev[0] == GPIO_B) {                 /* B on the takes page: back to the Edit page (stock B does nothing there, measured: emulator) */
+    if (u && !u->shown && ev[0] == GPIO_B) {                 /* B on the takes page: back to the Edit page (the owner;
+                                                                 stock B does nothing there, measured: emulator) */
         uint8_t *cur = *(uint8_t **)(u->root + 0x34);
         if (cur && *(uint32_t *)cur == TAKES_VT) {
             SET_STATE(session, STATE_EDIT, 0, 0);

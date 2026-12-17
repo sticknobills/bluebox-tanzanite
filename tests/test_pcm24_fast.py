@@ -9,20 +9,15 @@ import firmware_harness as H
 from firmware_harness import *
 from cache_fixture import init,CACHE,SID
 
-NATIVE=0x08108df4
+NATIVE=0x08109178
 FAST=M['symbols']['4']['record_pcm24_fast']
 SRC=0x24020000;DST=0x24040000
-ref=json.loads((ROOT/'tests/references/c10-reference.json').read_text())
-c10=bytearray(stock)
-for p0 in ref['patches']:
- o=p0['offset'];b=base64.b64decode(p0['new']);c10[o:o+len(b)]=b
-c10=bytes(c10)
-check(hashlib.sha256(c10).hexdigest()==ref['patched_sha256'],'reconstructed exact preserved C10 reference')
+c10=stock   # 1.5.5: the official converter is the baseline (C10 was a 1.5.2 build)
 hot=(ROOT/'build/pcmhot.bin').read_bytes()
 check(patched[NATIVE-0x8040000:NATIVE-0x8040000+len(hot)]==hot and M['symbols']['4']['record_pcm24_burst']==NATIVE,
       'burst recording loop is installed at the original native converter address')
 sites={p0['address'] for p0 in M['patches'] if p0['name'].startswith('record PCM24 conversion ')}
-check(sites=={0x0810aa28,0x0810aa50,0x0810aa6c},'exactly three recording PCM24 call sites redirected')
+check(sites=={0x0810ad8e,0x0810adb6,0x0810add2},'exactly three recording PCM24 call sites redirected')
 
 gprs=[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7,UC_ARM_REG_R8,UC_ARM_REG_R9,UC_ARM_REG_R10,UC_ARM_REG_R11]
 fprs=[getattr(__import__('unicorn.arm_const',fromlist=['']),f'UC_ARM_REG_S{i}') for i in range(16,32)]
@@ -100,7 +95,7 @@ for stride in (1,2):
  perf.append(dict(fixture='converter',samples=512,stride=stride,c10_instructions=old,c16_instructions=new))
 del u0,u1;gc.collect()
 
-GLOBAL=0x3000ab38;TEMP=0xc3300000;FILE=GLOBAL+0x10
+GLOBAL=0x3000abe8;TEMP=0xc3300000;FILE=GLOBAL+0x10
 def writer(image,channels):
  u=init(image,'hit',0,cpu_model=UC_CPU_ARM_CORTEX_M4)
  w32(u,GLOBAL,CACHE);w32(u,GLOBAL+8,TEMP)
@@ -115,19 +110,19 @@ def writer(image,channels):
   bits=[pattern[(i+idx*71)%len(pattern)] for i in range(0x9800)]
   data=struct.pack('<%dI'%len(bits),*bits);ptr=u32(u,e+4)
   u.mem_write(ptr,data);pool.append((ptr,data))
- table=u32(u,CACHE+0x352c)
+ table=u32(u,CACHE+0x3a2c)
  u.mem_write(table+0x400*2,struct.pack('<H',0));u.mem_write(table+0x401*2,struct.pack('<H',2))
  writes=[];logs=[];n=[0]
  def fw(q):
   p=q.reg_read(UC_ARM_REG_R1);size=q.reg_read(UC_ARM_REG_R2)
   writes.append(bytes(q.mem_read(p,size)))
   w32(q,q.reg_read(UC_ARM_REG_R3),size);q.reg_write(UC_ARM_REG_R0,0)
- stub(u,0x0811a64c,fw)
- stub(u,0x0810311c,lambda q:logs.append((q.reg_read(UC_ARM_REG_R0),q.reg_read(UC_ARM_REG_R1))))
+ stub(u,0x0811ac40,fw)
+ stub(u,0x08103204,lambda q:logs.append((q.reg_read(UC_ARM_REG_R0),q.reg_read(UC_ARM_REG_R1))))
  for r,v in zip(regs,seeds):u.reg_write(r,v)
  u.hook_add(UC_HOOK_CODE,lambda q,a,s,d:n.__setitem__(0,n[0]+1))
  u.ctl_flush_tb()
- ret=call(u,0x0810a8d0,GLOBAL,SID,0)
+ ret=call(u,0x0810ac38,GLOBAL,SID,0)
  assert [u.reg_read(r) for r in regs]==seeds,'whole writer ABI changed'
  assert not logs,'native writer logged an error'
  assert len(writes)==1 and len(writes[0])==131028,'unexpected native first-block size'

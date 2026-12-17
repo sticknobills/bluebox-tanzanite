@@ -5,6 +5,9 @@ mkdir -p build
 CC=${ARM_CC:-arm-none-eabi-gcc}
 OBJCOPY=${ARM_OBJCOPY:-arm-none-eabi-objcopy}
 NM=${ARM_NM:-arm-none-eabi-nm}
+# CPULOG=1 ./build.sh: a test build with the CPU log (one line a second to the card while the transport runs);
+# releases have none (2026-12-11).
+CPULOG_FLAG=$( [ "${CPULOG:-0}" = 1 ] && echo -DTANZ_CPULOG=1 || echo -DTANZ_CPULOG=0 )
 # Hot DSP loops (tape_fast_m7.c, dsp_fast_m7.c) build at -O2; all other M7
 # code stays at -Os. No fast-math: float semantics are unchanged.
 M7_FLAGS="-mcpu=cortex-m7 -mfpu=fpv5-d16 -mthumb -mfloat-abi=hard -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror"
@@ -13,9 +16,23 @@ for core in 7 4; do
   "$CC" -mcpu="cortex-m$core" -mfpu="$FPU" -mthumb -mfloat-abi=hard -Os \
     -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
     -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
-    -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c"
+    $CPULOG_FLAG -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c"
   "$OBJCOPY" -O binary -j .cave "build/cm$core.elf" "build/cm$core.bin"
   "$NM" "build/cm$core.elf" > "build/cm$core.symbols"
+done
+# Pads view (our own code): audio and interface payloads. Built before the PC map
+# payload, which calls Pads view's key hooks (scenes: A and B as scene keys).
+for core in 7 4; do
+  if [ "$core" = 7 ]; then FPU=fpv5-d16; else FPU=fpv4-sp-d16; fi
+  "$CC" -mcpu="cortex-m$core" -mfpu="$FPU" -mthumb -mfloat-abi=hard -Os \
+    -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+    -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
+    $( [ "$core" = 4 ] && echo "-Wl,--defsym=theme_knob_pixel=0x$(awk '$3=="theme_knob_pixel"{print $1}' build/cm4.symbols) -Wl,--defsym=theme_knob_line=0x$(awk '$3=="theme_knob_line"{print $1}' build/cm4.symbols)" ) \
+    $CPULOG_FLAG -T "src/pads$core.ld" -o "build/pads$core.elf" "src/pads_m$core.c"
+  "$OBJCOPY" -O binary -j .cave "build/pads$core.elf" "build/pads$core.bin"
+  "$OBJCOPY" -O binary -j .cave2 "build/pads$core.elf" "build/pads${core}b.bin"
+  if [ "$core" = 4 ]; then "$OBJCOPY" -O binary -j .cave3 build/pads4.elf build/pads4c.bin; fi
+  "$NM" "build/pads$core.elf" > "build/pads$core.symbols"
 done
 # PC map experiment: separate M4 payload so Cobalt's cm4 layout is unchanged.
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
@@ -23,6 +40,12 @@ done
   -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
   -Wl,--defsym=sat_defs=0x$(awk '$3=="sat_defs"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=cpu_present=0x$(awk '$3=="cpu_present"{print $1}' build/cm4.symbols) \
+  -Wl,--defsym=pads_node_event=0x$(awk '$3=="pads_node_event"{print $1}' build/pads4.symbols) \
+  -Wl,--defsym=pads_transport_cmd=0x$(awk '$3=="pads_transport_cmd"{print $1}' build/pads4.symbols) \
+  -Wl,--defsym=pads_remote=0x$(awk '$3=="pads_remote"{print $1}' build/pads4.symbols) \
+  -Wl,--defsym=pads_v_press=0x$(awk '$3=="v_press"{print $1}' build/pads4.symbols) \
+  -Wl,--defsym=pads_v_release=0x$(awk '$3=="v_release"{print $1}' build/pads4.symbols) \
+  -Wl,--defsym=pads_v_draw=0x$(awk '$3=="v_draw"{print $1}' build/pads4.symbols) \
   -T src/pcm4.ld -o build/pcm4.elf src/pc_m4.c
 "$OBJCOPY" -O binary -j .cave build/pcm4.elf build/pcm4.bin
 "$NM" build/pcm4.elf > build/pcm4.symbols
@@ -57,18 +80,12 @@ done
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables   -Wall -Wextra -Werror -Wl,--build-id=none,-e,0   -Wl,--defsym=pc_present=0x$(awk '$3=="pc_present"{print $1}' build/pcm4.symbols)   -Wl,--defsym=gate_ui_tick=0x$(awk '$3=="gate_ui_tick"{print $1}' build/cm4.symbols)   -T src/cue4.ld -o build/cue4.elf src/cue_m4.c
 "$OBJCOPY" -O binary -j .cave build/cue4.elf build/cue4.bin
 "$NM" build/cue4.elf > build/cue4.symbols
-# Pads view (our own code): audio and interface payloads.
-for core in 7 4; do
-  if [ "$core" = 7 ]; then FPU=fpv5-d16; else FPU=fpv4-sp-d16; fi
-  "$CC" -mcpu="cortex-m$core" -mfpu="$FPU" -mthumb -mfloat-abi=hard -Os \
-    -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-    -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
-    $( [ "$core" = 4 ] && echo "-Wl,--defsym=theme_knob_pixel=0x$(awk '$3=="theme_knob_pixel"{print $1}' build/cm4.symbols) -Wl,--defsym=theme_knob_line=0x$(awk '$3=="theme_knob_line"{print $1}' build/cm4.symbols)" ) \
-    -T "src/pads$core.ld" -o "build/pads$core.elf" "src/pads_m$core.c"
-  "$OBJCOPY" -O binary -j .cave "build/pads$core.elf" "build/pads$core.bin"
-  "$OBJCOPY" -O binary -j .cave2 "build/pads$core.elf" "build/pads${core}b.bin"
-  "$NM" "build/pads$core.elf" > "build/pads$core.symbols"
-done
+# USB controller port retry limiter (ours).
+"$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
+  -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 $CPULOG_FLAG -T src/usbh4.ld -o build/usbh4.elf src/usbh_m4.c
+"$OBJCOPY" -O binary -j .cave build/usbh4.elf build/usbh4.bin
+"$NM" build/usbh4.elf > build/usbh4.symbols
 rm -f build/gr7_main.o build/gr7_fast.o build/delay7_main.o build/delay7_fast.o
 python3 tools/make_release.py "$@"
-python3 tools/ledger.py check
+if [ "${CPULOG:-0}" = 1 ]; then echo "CPULOG=1 test build: ledger check skipped (the ledger records the release layout)"; else python3 tools/ledger.py check; fi

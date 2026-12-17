@@ -2,7 +2,7 @@
 #include "shared.h"
 #include "meter_shared.h"
 typedef unsigned (*process_fn)(uint8_t *,void *);
-#define STOCK_COMP ((process_fn)0x08042649u)
+#define STOCK_COMP ((process_fn)0x08042799u)
 struct gr_acc { uint32_t magic, blocks; float peak; };
 #define GR_ACC ((volatile struct gr_acc *)0x38800f60u)
 #define GR_ACC_MAGIC 0x44474132u

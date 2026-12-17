@@ -11,11 +11,11 @@ typedef int (*event_fn)(void *,unsigned,void *);
 typedef void *(*bus_fn)(void *,unsigned);
 typedef unsigned (*frames_fn)(void *);
 typedef void (*stereo_fn)(void *,float **,float **);
-#define FW_QUEUE ((queue_fn)0x080532d5u)
-#define FW_EVENT ((event_fn)0x0804e1b9u)
-#define FW_BUS ((bus_fn)0x0805331du)
-#define FW_FRAMES ((frames_fn)0x0804cd41u)
-#define FW_STEREO ((stereo_fn)0x0804ce19u)
+#define FW_QUEUE ((queue_fn)0x080534adu)
+#define FW_EVENT ((event_fn)0x0804e349u)
+#define FW_BUS ((bus_fn)0x080534f5u)
+#define FW_FRAMES ((frames_fn)0x0804ced1u)
+#define FW_STEREO ((stereo_fn)0x0804cfa9u)
 struct sat_event { uint8_t type,pad[11];uint16_t id,reserved;int32_t value;uint32_t tail; };
 struct sat_state {uint32_t magic;int32_t drive;float g,mix;};
 #define SAT_STATE ((volatile struct sat_state *)0x38800f80u)

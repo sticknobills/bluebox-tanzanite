@@ -12,14 +12,14 @@ def dsetup(image=patched,chain=True,double=False):
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;w32(u,0x24000004,heap[0]);u.reg_write(UC_ARM_REG_R0,a)
  w32(u,0x24000000,0xc2000000)
  w32(u,0x24000004,heap[0])
- stub(u,0x80412a4,allocate)
+ stub(u,0x80413f0,allocate)
  u.reg_write(UC_ARM_REG_R0,DOBJ);u.reg_write(UC_ARM_REG_SP,0x2407f000);u.reg_write(UC_ARM_REG_LR,RET|1)
- try:u.emu_start(0x8050f1b,0x8050f1e,count=50000000)
+ try:u.emu_start(0x80510cb,0x80510ce,count=50000000)
  except UcError:
   print("ERROR constructor PC",hex(u.reg_read(UC_ARM_REG_PC)));raise
- assert u.reg_read(UC_ARM_REG_PC)==0x8050f1e,'native constructor did not return'
+ assert u.reg_read(UC_ARM_REG_PC)==0x80510ce,'native constructor did not return'
  w32(u,DOBJ+0x18,0x14);u.mem_write(DOBJ+0x1e,struct.pack('<H',13))
- # Actual graph builder 0x08050f52..0x08050f58 selects the wet-only mode.
+ # Actual graph builder 0x08051102..0x08051108 selects the wet-only mode.
  u.mem_write(DOBJ+0x273,b'\0')
  w32(u,CTX,0x24040000)
  for addr,buf in [(DBUS,BUF),(CTX+0x150e4+16*20,BUF+0x400),(CTX+0x15260,BUF+0x600),(CTX+0x15274,BUF+0x800)]:

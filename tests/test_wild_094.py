@@ -65,18 +65,18 @@ for ping,quad in [(0,0),(1,0),(0,1),(1,1)]:
  print('INFO WILD callback instructions',ping,quad,instructions[0])
  check(instructions[0]<100000,'WILD complete native callback stays below100000 emulated instructions '+str((ping,quad)))
 # Native parameter list, registration and compact placement, including hidden QUAD.
-MODEL=0x300173d0;SET=MODEL+0xe48;GLOBAL=MODEL+0xe78;SLOT=0x24009000;LIST=0x24050000;P=0x24010000
+MODEL=0x30017798;SET=MODEL+0xe48;GLOBAL=MODEL+0xe78;SLOT=0x24009000;LIST=0x24050000;P=0x24010000
 u=machine();stocku=machine(stock);heap=[0xc0010000]
 def alloc(u):
  a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
-stub(u,0x8103128,alloc);call(u,0x8134cb8,0)
-stub(stocku,0x8103128,lambda u:u.reg_write(UC_ARM_REG_R0,0xc0010000));call(stocku,0x8134cb8,0)
+stub(u,0x8103210,alloc);call(u,0x81353ec,0)
+stub(stocku,0x8103210,lambda u:u.reg_write(UC_ARM_REG_R0,0xc0010000));call(stocku,0x81353ec,0)
 a=0xc0010000+28*0x1ad
 check(stocku.mem_read(a,28)==bytes(28),'WILD uses an actually unused native parameter definition')
 check(struct.unpack('<HB',u.mem_read(a,3))==(0x1ad,4) and struct.unpack('<ii',u.mem_read(a+16,8))==(0,1),'WILD registers a native boolean range0..1')
 check(bytes(u.mem_read(u32(u,a+4),16)).split(b'\0')[0]==b'Wild:' and bytes(u.mem_read(u32(u,a+24),16)).split(b'\0')[0]==b'tapewild','WILD has a native label and unique project key')
-u.mem_write(SLOT,b'\4');call(u,0x81202b8,SET,SLOT)
-check(call(u,0x8120234,SET,0x1ad)==0,'new/old freshly loaded projects default WILD off')
+u.mem_write(SLOT,b'\4');call(u,0x81208cc,SET,SLOT)
+check(call(u,0x8120848,SET,0x1ad)==0,'new/old freshly loaded projects default WILD off')
 w32(u,SET,0x24054000);w32(u,0x24054000,0x80dfe21);stub(u,0x80dfe20,lambda u:u.reg_write(UC_ARM_REG_R0,4))
 w32(u,GLOBAL+4,0x24052000);u.mem_write(GLOBAL+10,struct.pack('<HH',1,68));u.mem_write(0x24052000,struct.pack('<H2xi',0x18c,0))
 u.mem_write(SLOT,struct.pack('<H',20));u.mem_write(P+0xc3a4,struct.pack('<H',20));u.mem_write(P+4,struct.pack('<ii',0,100))
@@ -86,13 +86,13 @@ for i in range(16):
  for w in [KW(i),TW(i)]:w32(u,w,V)
 for off in [0x11df0,0x11e48,0x11ed8,0x11f18]:w32(u,P+off,V)
 stub(u,RECT,lambda u:u.mem_write(u.reg_read(UC_ARM_REG_R0)+4,bytes(u.mem_read(u.reg_read(UC_ARM_REG_R1),16))))
-stub(u,HIDE,lambda u:None);stub(u,0x8141548,lambda u:None);stub(u,0x813f496,lambda u:None);stub(u,0x8121b50,lambda u:w32(u,u.reg_read(UC_ARM_REG_R3),0));w32(u,P+0x38,320)
+stub(u,HIDE,lambda u:None);stub(u,0x8141c18,lambda u:None);stub(u,0x813fb66,lambda u:None);stub(u,0x8122150,lambda u:w32(u,u.reg_read(UC_ARM_REG_R3),0));w32(u,P+0x38,320)
 for quad in [0,1]:
  w32(u,0x24052004,quad)
  for mode in range(6):
-  call(u,0x8120264,SET,0x1a0,mode);call(u,0x8120264,SET,0x1ad,1)
+  call(u,0x8120878,SET,0x1a0,mode);call(u,0x8120878,SET,0x1ad,1)
   for beat in [0,1]:
-   call(u,0x8120264,SET,0x35,beat);call(u,S['dly_parameters'],MODEL,SLOT,LIST)
+   call(u,0x8120878,SET,0x35,beat);call(u,S['dly_parameters'],MODEL,SLOT,LIST)
    ids=[struct.unpack('<H',u.mem_read(LIST+4+12*i,2))[0] for i in range(u32(u,LIST))]
    check((0x1ad in ids)==(mode==2),'WILD appears only on Tape '+str((quad,mode,beat)))
    if mode!=2:continue
@@ -101,5 +101,5 @@ for quad in [0,1]:
    call(u,S['dly_layout'],P);idx=ids.index(0x1ad)
    check(struct.unpack('<4i',u.mem_read(TW(idx)+4,16))==(240,145,48,44),'WILD stays in bottom-right position '+str((quad,beat)))
    if quad:check(struct.unpack('<4i',u.mem_read(TW(ids.index(0x37))+4,16))==(240,101,48,44),'QUAD sits directly above WILD')
-check(call(u,0x8120234,SET,0x1ad)==1,'mode/Beat/QUAD changes retain saved WILD state')
+check(call(u,0x8120848,SET,0x1ad)==1,'mode/Beat/QUAD changes retain saved WILD state')
 print(str(H.checks)+' v1.0.0-alpha.4 WILD checks passed; sound, touch/layout and hardware CPU headroom require a device pass.')

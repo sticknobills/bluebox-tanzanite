@@ -4,13 +4,13 @@
  * - tracks without an input are greyed out with a background-colour stipple,
  *   so unconfigured tracks stand out.
  * Reads the masks that cue_m7.c publishes. Track tiles are the native widgets
- * (class 0x0814af64) that every page with the track strip embeds at
+ * (class 0x0814b63c) that every page with the track strip embeds at
  * page+0x14d0, one per 0xd98 bytes: tracks 0..11, then the master at 12.
  * Their own rectangles follow the track count, Single/Double Row and the
  * page, so nothing here assumes a layout. */
 #include "shared.h"
-#define APP_POINTER (*(volatile uint32_t *)0x3000d9fcu)
-#define TILE_VT 0x0814af64u
+#define APP_POINTER (*(volatile uint32_t *)0x3000ddb0u)
+#define TILE_VT 0x0814b63cu
 /* Each track's strip block starts at page+0xbe0 and holds its tile at +0x8f0.
  * Pages hide whole strips (e.g. EQ full screen) with the block's own flag. */
 #define STRIP0 0x0be0u
@@ -24,7 +24,7 @@ struct cue_view {uint32_t magic,shown,inputs;};
 #define VIEW ((volatile struct cue_view *)0x388001e0u)
 #define VIEW_MAGIC 0x43554957u
 /* Native palette, rewritten by the patcher's theme: 2 background, 5 active fill. */
-#define PALETTE ((const volatile uint32_t *)0x0814d230u)
+#define PALETTE ((const volatile uint32_t *)0x0814d918u)
 void pc_present(void *display,int layer,int a2,int a3);
 void gate_ui_tick(uint8_t *pages,uint8_t *flags);
 
@@ -101,7 +101,7 @@ static void cue_draw(const uint8_t *d) {
 }
 /* Present chain: cue state, then Scenes feedback, then Cobalt's meters and flip. */
 void cue_present(void *display,int layer,int a2,int a3) {
-    cue_draw(((const uint8_t *(*)(void *,int))0x0810139bu)(display,layer));
+    cue_draw(((const uint8_t *(*)(void *,int))0x0810147fu)(display,layer));
     pc_present(display,layer,a2,a3);
 }
 /* Redraw both pages once when a mask changes, so overlays appear and vanish. */

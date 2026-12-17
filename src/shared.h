@@ -1,5 +1,5 @@
 /* Desktop port of BlueLex's CPU meter. See NOTICE.md for upstream attribution.
- * Desktop 1.5.2 only. Both cores access these isolated backup-SRAM cache lines.
+ * Desktop 1.5.5 only. Both cores access these isolated backup-SRAM cache lines.
  */
 #include <stdint.h>
 #define RCC_AHB4ENR (*(volatile uint32_t *)0x580244e0u)

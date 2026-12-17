@@ -76,7 +76,7 @@ check(u32(u,XS+8)==4 and ret==7 and len(nodes)==4000,'Reverse preserves distinct
 stash=struct.unpack('<64f',u.mem_read(DS+60,256))
 check(max(abs(x-.5*y) for x,y in zip(stash,v))<1e-6,'Reverse-to-reverb send contains the actual reversed return')
 def fail_alloc(u):raise AssertionError('callback allocation')
-stub(u,0x80412a4,fail_alloc)
+stub(u,0x80413f0,fail_alloc)
 for n in range(120):dblock(u,signal(.3,n),evs=[(MODE,n%5),(0x1a5,n%2),(0x1aa,40+n),(0x1a7,1000),(0x1a8,1000)])
 check(True,'all five modes switch without allocating in the audio callback')
 for mode in [2,3,4]:
@@ -127,19 +127,19 @@ for mode in [2,3,4]:
   check(bytes(q.mem_read(BUF+frames*4,128-frames*4))==values[frames*4:] and bytes(q.mem_read(BUF+0x100+frames*4,128-frames*4))==values[frames*4:],'type '+str(mode)+' preserves inactive output samples for frames '+str(frames))
 
 # Native parameter table and visible lists, independently of DSP state.
-MODEL=0x300173d0;SET=MODEL+0xe48;SLOT=0x24008000;LIST=0x24050000
+MODEL=0x30017798;SET=MODEL+0xe48;SLOT=0x24008000;LIST=0x24050000
 def ui():
  q=machine();heap=[0xc0010000]
  def alloc(q):a=heap[0];heap[0]=(a+q.reg_read(UC_ARM_REG_R0)+15)&~15;q.reg_write(UC_ARM_REG_R0,a)
- stub(q,0x8103128,alloc);call(q,0x8134cb8,0);q.mem_write(SLOT,b'\4');call(q,0x81202b8,SET,SLOT)
+ stub(q,0x8103210,alloc);call(q,0x81353ec,0);q.mem_write(SLOT,b'\4');call(q,0x81208cc,SET,SLOT)
  w32(q,SET,0x24009000);w32(q,0x24009000,0x80dfe21);stub(q,0x80dfe20,lambda q:q.reg_write(UC_ARM_REG_R0,4))
  w32(q,MODEL+0xe78+4,0x24052000);q.mem_write(MODEL+0xe78+10,struct.pack('<HH',1,68));q.mem_write(0x24052000,struct.pack('<H2xi',0x18c,1))
  q.mem_write(SLOT,struct.pack('<H',20));return q
-q=ui();stockui=machine(stock);stub(stockui,0x8103128,lambda q:q.reg_write(UC_ARM_REG_R0,0xc0010000));call(stockui,0x8134cb8,0)
+q=ui();stockui=machine(stock);stub(stockui,0x8103210,lambda q:q.reg_write(UC_ARM_REG_R0,0xc0010000));call(stockui,0x81353ec,0)
 for pid,value in [(0x1a7,350),(0x1a8,700),(0x1a9,300),(0x1aa,400),(0x1ab,650)]:
- check(bytes(stockui.mem_read(0xc0010000+28*pid,28))==bytes(28) and call(q,0x8120234,SET,pid)==value,'new parameter uses a previously empty definition with safe default '+hex(pid))
+ check(bytes(stockui.mem_read(0xc0010000+28*pid,28))==bytes(28) and call(q,0x8120848,SET,pid)==value,'new parameter uses a previously empty definition with safe default '+hex(pid))
 for mode in range(6):
- call(q,0x8120264,SET,MODE,mode);call(q,0x8120264,SET,0x35,0)
+ call(q,0x8120878,SET,MODE,mode);call(q,0x8120878,SET,0x35,0)
  call(q,M['symbols']['4']['dly_parameters'],MODEL,SLOT,LIST)
  ids=[struct.unpack('<H',q.mem_read(LIST+4+i*12,2))[0] for i in range(u32(q,LIST))]
  expected=([0x33,0x39,0xe,0xcb,0x4a,0x3a,0x3d,0xca,0x35,0x36,0x4b,0x37] if mode==0 else [0x1a1,0x1a2,0x1a3,0x4a,0x1a4,0x39,0x3d,0x1a5,0x1a6] if mode==1 else [0x33,0x39,0x3a,0x1a7,0x1b9,0x3d,0x1ac,0x35,0x36,0x37,0x1ad] if mode==2 else [0x33,0x39,0xe,0x1a8,0x4a,0x1a9,0x3d,0xca,0x35,0x36,0x4b,0x37] if mode==3 else [0x1aa,0x39,0x1ab,0x4a,0x3d,0x35] if mode==4 else [0x33,0x39,0xe,0xcb,0xca,0x35,0x36,0x37])

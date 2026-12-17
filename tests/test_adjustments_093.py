@@ -23,19 +23,19 @@ check(all(abs(x-y)<1e-6 for x,y in zip(struct.unpack('<64f',b.mem_read(DS+60,256
 check(ratios,'WILD-off Tape PCM remains bit-identical to v0.9.4')
 # Color is stored as an explicit read-only constant, not a replacement of white.
 S=M['symbols']['4'];color=S['theme_knob_rgb'];base=machine();custom_image=p.transform(stock,theme={'knob':'#123456'});custom=machine(custom_image)
-for u in [base,custom]:call(u,0x81004d4,0x814d230,0x30000000,0x300000ec)
+for u in [base,custom]:call(u,0x81004d4,0x814d910,0x30000000,0x300000f4)
 check(u32(base,color)==0xff09d7f5 and u32(custom,color)==0xff123456,'knob color has its own guarded RGB constant')
-check(call(custom,0x8101064,0,15)==0xffffffff and call(custom,0x8101064,0,6)==0xffff0000,'shared white and status-red palette entries stay stock')
+check(call(custom,0x8101148,0,15)==0xffffffff and call(custom,0x8101148,0,6)==0xffff0000,'shared white and status-red palette entries stay stock')
 # Compare the actual native knob renderer masks against stock white, using
 # both sizes, five positions, normal/rotated ARGB descriptors and real draw calls.
-W=0x24010000;CTXD=0x24020000;SURF=CTXD+0x100;FB=0xc0180000;MODEL=0x300173d0
+W=0x24010000;CTXD=0x24020000;SURF=CTXD+0x100;FB=0xc0180000;MODEL=0x30017798
 
 def fixture(image):
  u=machine(image);heap=[0xc0010000]
  def alloc(u):
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x8103128,alloc);call(u,0x8134cb8,0);call(u,0x81004d4,0x814d230,0x30000000,0x300000ec)
- stub(u,0x813a1f8,lambda u:None)
+ stub(u,0x8103210,alloc);call(u,0x81353ec,0);call(u,0x81004d4,0x814d910,0x30000000,0x300000f4)
+ stub(u,0x813a8c8,lambda u:None)
  return u
 native=fixture(stock);themed=fixture(custom_image)
 for compact in [0,1]:
@@ -43,15 +43,15 @@ for compact in [0,1]:
   for rotation in [1,2,3]:
    results=[]
    for u in [native,themed]:
-    u.mem_write(W,bytes(0x3d0));u.mem_write(W+0x32,struct.pack('<H',20));u.mem_write(W+0x3c9,bytes([compact]));call(u,0x8127b84,W,0x39,value,1)
+    u.mem_write(W,bytes(0x3d0));u.mem_write(W+0x32,struct.pack('<H',20));u.mem_write(W+0x3c9,bytes([compact]));call(u,0x81282bc,W,0x39,value,1)
     u.mem_write(W+4,struct.pack('<4i',100,80,48,44));u.mem_write(CTXD,b'\1\1\0\0'+struct.pack('<I',SURF));u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,1,rotation,4));u.mem_write(FB,bytes(320*240*4))
-    call(u,0x812808c,W,CTXD)
+    call(u,0x81287c4,W,CTXD)
     pixels=struct.unpack('<76800I',u.mem_read(FB,320*240*4));results.append({i:v for i,v in enumerate(pixels) if v})
    check(bool(results[0]) and results[0].keys()==results[1].keys() and set(results[0].values())=={0xffffffff} and set(results[1].values())=={0xff123456},'native knob geometry preserved with independent color '+str((compact,value,rotation)))
 # Indexed surfaces use the native primitive with the dedicated knob index34.
 u=machine(custom_image);SURF=0x24050000;FB=0xc0180000
 for fmt,bpp in [(3,2),(4,2),(5,1)]:
- u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,fmt,1,bpp));u.mem_write(FB,bytes(320*240*bpp));call(u,S['theme_knob_pixel'],SURF,10,20,15);a=bytes(u.mem_read(FB,320*240*bpp));u.mem_write(FB,bytes(320*240*bpp));call(u,0x813723c,SURF,10,20,34)
+ u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,fmt,1,bpp));u.mem_write(FB,bytes(320*240*bpp));call(u,S['theme_knob_pixel'],SURF,10,20,15);a=bytes(u.mem_read(FB,320*240*bpp));u.mem_write(FB,bytes(320*240*bpp));call(u,0x813790c,SURF,10,20,34)
  check(a==u.mem_read(FB,320*240*bpp),'indexed format preserves raster while selecting dedicated color '+str(fmt))
 
 W=0x24010000;CTXD=0x24020000;SURF=CTXD+0x100;FB=0xc0180000
@@ -62,9 +62,9 @@ for fmt,bpp in [(3,2),(4,2),(5,1)]:
   for value in [0,500,1000]:
    results=[]
    for u in [native,themed]:
-    u.mem_write(W,bytes(0x3d0));u.mem_write(W+0x32,struct.pack('<H',20));u.mem_write(W+0x3c9,bytes([compact]));call(u,0x8127b84,W,0x39,value,1)
+    u.mem_write(W,bytes(0x3d0));u.mem_write(W+0x32,struct.pack('<H',20));u.mem_write(W+0x3c9,bytes([compact]));call(u,0x81282bc,W,0x39,value,1)
     u.mem_write(W+4,struct.pack('<4i',100,80,48,44));u.mem_write(CTXD,b'\1\1\0\0'+struct.pack('<I',SURF));u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,fmt,1,bpp));u.mem_write(FB,bytes(320*240*bpp))
-    call(u,0x812808c,W,CTXD)
+    call(u,0x81287c4,W,CTXD)
     raw=bytes(u.mem_read(FB,320*240*bpp));results.append({i:v for i,v in enumerate(raw) if v})
    check(bool(results[0]) and results[0].keys()==results[1].keys() and set(results[0].values())=={15} and set(results[1].values())=={34},'full indexed knob mask and dedicated color '+str((fmt,compact,value)))
 # Real DMA2D setup must consume the extended table on both layers.
@@ -91,16 +91,16 @@ check(result==2,'native busy CLUT status is preserved')
 # knob color. Observe the native final fill boundary, not a preview mockup.
 image=p.transform(stock,theme={'knob':'#abcdef','button_active':'#2468ac','control_active':'#13579b'})
 u=fixture(image);W=0x24010000;CTXD=0x24020000;SURF=CTXD+0x100
-call(u,0x8126fc0,W);u.mem_write(W+4,struct.pack('<4i',20,40,48,44));u.mem_write(W+0x130,b'\1')
-call(u,0x8138220,W,1)
+call(u,0x81276f8,W);u.mem_write(W+4,struct.pack('<4i',20,40,48,44));u.mem_write(W+0x130,b'\1')
+call(u,0x81388f0,W,1)
 u.mem_write(CTXD,b'\1\1\0\0'+struct.pack('<I',SURF));u.mem_write(SURF,struct.pack('<IHHBBH',0xc0180000,320,240,1,1,4))
-seen=[];stub(u,0x8101408,lambda u:seen.append(u.reg_read(UC_ARM_REG_R1)))
-call(u,0x8127104,W,CTXD)
+seen=[];stub(u,0x81014ec,lambda u:seen.append(u.reg_read(UC_ARM_REG_R1)))
+call(u,0x812783c,W,CTXD)
 check(bytes(u.mem_read(W+0x8d,1))==b'\5' and 0xff2468ac in seen,'real active FX toggle renders its configured active-button fill')
 check(u32(u,S['theme_knob_rgb'])==0xffabcdef,'active button fill is independent of knob graphics color')
 # Expanded FX toggle's child label uses native role27, distinct from fill5.
 DATA=0x24058000;u.mem_write(DATA,b'\1\1\0\0ON\0')
-call(u,0x812b678,W+0x100,DATA)
-check(bytes(u.mem_read(W+0x187,1))==b'\x1b' and call(u,0x8101064,0,27)==0xff13579b,'real expanded FX active label uses its separately configured role27')
+call(u,0x812bdb0,W+0x100,DATA)
+check(bytes(u.mem_read(W+0x187,1))==b'\x1b' and call(u,0x8101148,0,27)==0xff13579b,'real expanded FX active label uses its separately configured role27')
 check(u32(u,S['theme_knob_palette']+27*4)==0xff13579b,'indexed conversion mirrors the selected FX active-label color')
 print(str(H.checks)+' v1.0.0-alpha.4 integration checks passed; hardware color delivery and listening remain device checks.')

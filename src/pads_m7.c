@@ -3,9 +3,9 @@
  * the transport grid; a track plays either its takes (arrangement) or its pads (pads), never both.
  *
  * Reached through two flash pointers:
- *   TrackPlayer process (0x0806B5B4): the stock player runs (it may clear its bus and play takes), then the
+ *   TrackPlayer process (0x0806BF5C): the stock player runs (it may clear its bus and play takes), then the
  *     pads assigned to this track are added to the track's bus, then the rest of the strip runs.
- *   Stream cache Read (0x080761A8): stock behaviour, except for the takes of a track on pads (below); a read
+ *   Stream cache Read (0x08076B50): stock behaviour, except for the takes of a track on pads (below); a read
  *     that finds a block missing inside an open stream is counted (track_gaps).
  *
  * Timing. The transport counts 960 ticks a beat (position: transport +0x30, int64; running: +0x38). A start or
@@ -27,33 +27,33 @@
  * interpolation when the speed is not exactly 1. Start, stop and restart fade over 5 ms. With no track on pads
  * and no pad active, the player and the read are stock. */
 #include "pads_shared.h"
+#include "cpulog_shared.h"
 
-#define PLAYER_NATIVE ((int (*)(uint8_t *, uint8_t *))0x08057209u)              /* TrackPlayer::Process */
-#define READ_NATIVE ((int (*)(void *, uint32_t, int64_t, uint32_t, float *, float *, int))0x0805aa31u)
-#define PREFETCH ((void (*)(void *, uint32_t, uint32_t))0x0805a8f1u)            /* StreamCache::Prefetch (c, stream,
+#define PLAYER_NATIVE ((int (*)(uint8_t *, uint8_t *))0x080573a1u)              /* TrackPlayer::Process */
+#define READ_NATIVE ((int (*)(void *, uint32_t, int64_t, uint32_t, float *, float *, int))0x0805b2edu)
+#define PREFETCH ((void (*)(void *, uint32_t, uint32_t))0x0805b039u)            /* StreamCache::Prefetch (c, stream,
                                                     BLOCK number: 4 blocks from it; measured 5k, 2026-12-01) */
 /* StreamCache::WriteById (slot 0): appends n frames to record stream id at its own write position, as
  * Recorder::WriteChannel does; right 0 for a mono stream. */
-#define WRITE_BY_ID ((int (*)(void *, uint32_t, const float *, const float *, int))0x0805a3e9u)
-#define ARGS_BUS ((uint8_t *(*)(uint8_t *, uint32_t))0x0805331du)              /* BlamArgs::Bus */
-#define BUS_STEREO ((void (*)(uint8_t *, float **, float **))0x0804ce19u)      /* Bus::Stereo */
-#define BUS_MONO ((float *(*)(uint8_t *))0x0804cd5du)                           /* Bus::MonoPtr */
-#define BUS_FRAMES ((uint32_t (*)(uint8_t *))0x0804cd41u)                       /* Bus::Frames */
-#define GET_EVENTS ((void *(*)(void *, unsigned))0x080532d5u)                   /* BlamArgs::GetEventList */
-#define NEXT_EVENT ((int (*)(void *, unsigned, void *))0x0804e1b9u)             /* EventList::Get */
-#define SAMPLES_UNTIL ((int32_t (*)(uint8_t *, const int64_t *))0x08058911u)    /* Transport::SamplesUntil */
-#define LOCATE ((void (*)(uint8_t *, const int64_t *))0x080584d5u)             /* Transport::Locate */
-#define T_COUNTIN 0x188u            /* transport: Count In on (setting 0xD6; Transport::Start goes back a bar when
+#define WRITE_BY_ID ((int (*)(void *, uint32_t, const float *, const float *, int))0x0805aed1u)
+#define ARGS_BUS ((uint8_t *(*)(uint8_t *, uint32_t))0x080534f5u)              /* BlamArgs::Bus */
+#define BUS_STEREO ((void (*)(uint8_t *, float **, float **))0x0804cfa9u)      /* Bus::Stereo */
+#define BUS_MONO ((float *(*)(uint8_t *))0x0804ceedu)                           /* Bus::MonoPtr */
+#define BUS_FRAMES ((uint32_t (*)(uint8_t *))0x0804ced1u)                       /* Bus::Frames */
+#define GET_EVENTS ((void *(*)(void *, unsigned))0x080534adu)                   /* BlamArgs::GetEventList */
+#define NEXT_EVENT ((int (*)(void *, unsigned, void *))0x0804e349u)             /* EventList::Get */
+#define SAMPLES_UNTIL ((int32_t (*)(uint8_t *, const int64_t *))0x08058c89u)    /* Transport::SamplesUntil */
+#define LOCATE ((void (*)(uint8_t *, const int64_t *))0x0805884du)             /* Transport::Locate */
+#define T_COUNTIN 0x198u            /* transport: Count In on (setting 0xD6; Transport::Start goes back a bar when
                                        it starts recording: read, decompiled audio program) */
 #define T_RECORDING 0x143u          /* transport: stock records (Transport::Start goes back 4 beats itself when this
-                                       and Count In are set: read, 0x080585FC, 2026-11-27) */
+                                       and Count In are set: read, 0x08058974, 2026-11-27) */
 #define SCB_DCCMVAC (*(volatile uint32_t *)0xe000ef68u)
 #define TP_NEXT 0x08u               /* TrackPlayer: next block of the strip */
 #define TP_BUS 0x1eu                /* TrackPlayer: its channel (16 bits) */
 #define TP_STREAM 0x90u             /* TrackPlayer: the stream cache object */
 #define T_POS 0x30u                 /* transport: position, int64 ticks (measured: emulator, 1,920 a second at 120 BPM) */
 #define T_PLAYING 0x38u             /* transport: playing */
-#define T_RECORDING 0x143u          /* transport: recording */
 #define B_LEFT 0x08u                /* Bus: left buffer */
 #define B_RIGHT 0x0cu               /* Bus: right buffer */
 #define BUS_SILENT 0x10u
@@ -115,7 +115,7 @@ struct pv_rec7 {                            /* a pad's recording (PV_MSG_REC; ph
     int64_t start_at, end_at;               /* ticks */
     uint8_t toplay, spare[3];               /* RecToPlay (PV_MSG_REC bit 24) */
 };
-/* AXI SRAM 0x2404B700 (Firmware facts: free for hook state), audio processor only. */
+/* AXI SRAM 0x2404B900 (Firmware facts: free for hook state), audio processor only. */
 struct pv_state7 {
     uint32_t magic;
     uint32_t seq;
@@ -141,8 +141,21 @@ struct pv_state7 {
     uint32_t pr_pos, pr_seq;                /* frame; seq of its last message */
     float pr_gain;
     void *pr_c;                             /* the stream cache, as the players see it */
-    uint8_t spare_mem[4u + 20u * PV_PADS - 20u];  /* the phase 3 memory copy until 6o (removed; never on since the
-                                               Stream bar, 2026-11-29); kept so later offsets stay */
+    uint16_t trk_pads[PV_TRACKS];           /* c7: bit i, pad i is on the track; set each block after block_begin, as
+                                               pad_tracks (in what was spare_mem) */
+    uint32_t tm[3];                         /* c12 test build: cycles this second in render's start (to the play call),
+                                               pad_direct's gain loop, render's end (from mixed); read and reset by
+                                               cm7_cpu.c */
+    struct pv_ucache {                      /* c14: each pad's step grid point in samples, as Transport::SamplesUntil
+                                               computes it from the transport's clock reference (transport +8, 20
+                                               bytes: tick and sample anchors, rate); kept while that reference and
+                                               the grid point stay the same */
+        uint32_t ref[5];
+        uint16_t valid, spare;
+        struct { int32_t at; uint32_t smp; } e[PV_PADS];
+    } uc;
+    uint8_t spare_mem[4u + 20u * PV_PADS - 20u - 2u * PV_TRACKS - 12u - 24u - 8u * PV_PADS];  /* the phase 3 memory copy until 6o (removed; never on
+                                               since the Stream bar, 2026-11-29); kept so later offsets stay */
     uint32_t start_seq[PV_PADS];            /* seq the pad last started at: the newest is culled first */
     uint8_t behind[PV_PADS];                /* consecutive look-ahead reads that found the block missing */
     uint32_t cull_until, clear_at;          /* cull_until unused (warn only); seq the overload ends */
@@ -172,7 +185,9 @@ struct pv_state7 {
     } ext[PV_PADS];
     uint8_t wpad, want[3];                  /* PV_MSG_FOCUS [8:4]: the Waveform screen's pad + 1, 0 none. want (5k,
                                                PV_MSG_WANT): its value + 1 [23:0] (pad [3:0], block [23:4]), 0 none */
-    uint16_t armed, spare5;                 /* PV_MSG_LR [27:12]: pads armed on the grid (arm model, Roadmap 4) */
+    uint16_t armed;                         /* PV_MSG_LR [27:12]: pads armed on the grid (arm model, Roadmap 4) */
+    uint16_t pad_tracks;                    /* CPU performance (2026-12-08): bit k, a pad is on track k; set each
+                                               block after block_begin; tracks without one skip the pad loops */
 };
 enum { E_FULL, E_IN, E_OUT };
 #define JOIN_N 256u                 /* phase 5: a step join, 256 frames (5.3 ms), S-curve (spec, Sync and Beat Count) */
@@ -181,7 +196,8 @@ static const uint32_t sync_ticks[PV_SYNCS] = PV_SYNC_TICKS;
 const uint32_t pads7_ext_offset = offsetof(struct pv_state7, ext);   /* read by the emulator test (phase 4) */
 const uint32_t pads7_ext_size = sizeof(struct pv_ext7);            /* read by the emulator test (phase 5) */
 const uint32_t pads7_want_offset = offsetof(struct pv_state7, want);   /* read by the emulator test (5k) */
-#define ST ((volatile struct pv_state7 *)0x2404b700u)
+_Static_assert(offsetof(struct pv_state7, tm) == 0x980u, "cm7_cpu.c reads tm at 0x2404C280 (c12)");
+#define ST ((volatile struct pv_state7 *)0x2404b900u)
 /* 4 KB of the 18 KB free there (Firmware facts); phase 3 grew it past 2 KB; no other payload uses the area. */
 #define NO_HOLD 0xffu                  /* hold_t: the meter ring holds no track */
 _Static_assert(sizeof(struct pv_state7) <= 0x1000, "state size");
@@ -212,7 +228,7 @@ static void clean_line(volatile void *p) {
     __asm__ volatile("dsb" ::: "memory");
 }
 /* A cache block's samples (descriptor +0: its SDRAM address; descriptors at cache + 4, 0x18 bytes each: read,
- * StreamCache::Block 0x0810C312 and AllocBlocks 0x0805A888). */
+ * StreamCache::Block 0x0810C680 and AllocBlocks 0x0805A858). */
 static volatile float *blk_data(void *c, uint16_t idx) {   /* 0 for an index not set (0xFFFF) or an address
                                                                  outside SDRAM (review 2026-11-30 M-2) */
     if (idx >= 288u) return 0;
@@ -269,6 +285,31 @@ static int due_tick(uint8_t *t, uint32_t q, int64_t *at) {
 /* Samples from the start of this block until tick `at`, limited to [0, 1 << 30). */
 static int32_t until(uint8_t *t, int64_t at) {
     int32_t d = SAMPLES_UNTIL(t, (const int64_t *)&at);
+    return d < 0 ? 0 : d;
+}
+/* c14: until() for pad i's step grid point at, the same value: SamplesUntil is clock_ticks_to_samples(t + 8, at)'s
+ * low word minus the transport's sample counter's low word (read, 0x08058c88); the first part depends only on the
+ * 20-byte clock reference and at (read, 0x0804CD38), so it is kept per pad until either changes. */
+#define TICKS_TO_SAMPLES ((void (*)(int64_t *, const volatile uint8_t *, const int64_t *))0x0804cd39u)
+__attribute__((noinline, section(".cave2"))) static int32_t until_pad(volatile struct pv_state7 *s, unsigned i, uint8_t *t,
+                                                                     int64_t at) {
+    volatile struct pv_ucache *u = &s->uc;
+    const volatile uint32_t *ref = (const volatile uint32_t *)(t + 8);
+    if (u->ref[0] != ref[0] || u->ref[1] != ref[1] || u->ref[2] != ref[2] || u->ref[3] != ref[3] || u->ref[4] != ref[4]) {
+        for (unsigned k = 0; k < 5u; k++) u->ref[k] = ref[k];
+        u->valid = 0;
+    }
+    uint32_t smp;
+    if (((u->valid >> i) & 1u) && (int64_t)u->e[i].at == at) smp = u->e[i].smp;
+    else {
+        int64_t out;
+        TICKS_TO_SAMPLES(&out, t + 8, &at);
+        smp = (uint32_t)out;
+        if (at >= -0x80000000LL && at <= 0x7fffffffLL) {
+            u->e[i].at = (int32_t)at; u->e[i].smp = smp; u->valid = (uint16_t)(u->valid | 1u << i);
+        }
+    }
+    int32_t d = (int32_t)(smp - *(volatile uint32_t *)t);
     return d < 0 ? 0 : d;
 }
 
@@ -334,7 +375,7 @@ static int fade_run(volatile struct pv_ext7 *x, float *e, uint32_t n) {
 }
 
 /* A pad starts (or restarts) at frame `from` of this block; the track goes on pads. As the blackbox (Excl Group,
- * 2026-11-30; spec Recording, Eighth pass 4): the other pads of its Excl Group A-D stop at this sample; with
+ *  2026-11-30; spec Recording, Eighth pass 4): the other pads of its Excl Group A-D stop at this sample; with
  * Excl X (none) no other pad stops, and pads on one track play together. */
 static void start_now(volatile struct pv_state7 *s, unsigned i, uint32_t from) {
     volatile struct pv_pad7 *p = &s->pad[i];
@@ -414,7 +455,7 @@ static void arrange(volatile struct pv_state7 *s, uint8_t *t) {
 
 /* At the Arrangement bar: every track on pads with no pad playing on it returns to its takes. A pad started
  * after the command keeps its track on pads. */
-static void rejoin_now(volatile struct pv_state7 *s) {
+__attribute__((noinline, section(".cave2"))) static void rejoin_now(volatile struct pv_state7 *s) {
     for (unsigned k = 0; k < PV_TRACKS; k++) {
         if (!s->tr[k].on_pads) continue;
         int busy = 0;
@@ -703,10 +744,17 @@ static int read_wrap(void *c, uint32_t id, uint32_t at, uint32_t base, uint32_t 
         }
         uint32_t k = end - at;
         if (k > m - done) k = m - done;
-        for (uint32_t i = 0; i < k; i++) { l[done + i] = 0.0f; r[done + i] = 0.0f; }   /* Read leaves them
-                                                    unwritten when the stream was closed meanwhile (review I-4) */
         {
+            uint32_t tq = CPULOG_CYC;                          /* c5t timing */
+            /* c13: a Read that succeeds writes all k frames (bench/pads_read_full.py); only when it fails (or the file is
+             * still opening) are they zeroed, and Read runs again, as on the zeroed buffer until c12 (Read leaves frames
+             * unwritten when the stream was closed meanwhile: review I-4). */
             int ok = file_ok && READ_NATIVE(c, 0, (int64_t)at, id, l + done, r + done, (int)k);
+            if (!ok) {
+                for (uint32_t i = 0; i < k; i++) { l[done + i] = 0.0f; r[done + i] = 0.0f; }
+                ok = file_ok && READ_NATIVE(c, 0, (int64_t)at, id, l + done, r + done, (int)k);
+            }
+            CPULOG_T[2] += CPULOG_CYC - tq;
             if (!ok && hd && at < hd->frames) {               /* the file's block is not cached yet: the hold */
                 uint32_t kk = at + k > hd->frames ? hd->frames - at : k;
                 for (uint32_t j = 0; j < kk; j++) {
@@ -754,6 +802,15 @@ static int play_inst(void *c, uint32_t id, uint32_t base, uint32_t end, uint32_t
     int gap = read_wrap(c, id, in->pos, base, end, loop, l, r, m, hd, file_ok, hst);
     float g = in->gain;
     uint32_t idx = 0, frac = in->frac;
+    if (unity && g == target) {                               /* c5 (cheaper pad player): speed 1 and the level steady,
+                                                                 the usual case. The same arithmetic as the loop below
+                                                                 with its ramp and interpolation steps left out: they
+                                                                 change nothing here. */
+        if (br) {
+            if (em) for (uint32_t i = 0; i < n; i++) { float ge = g * em[i]; bl[i] += ge * l[i]; br[i] += ge * r[i]; }
+            else for (uint32_t i = 0; i < n; i++) { bl[i] += g * l[i]; br[i] += g * r[i]; }
+        } else for (uint32_t i = 0; i < n; i++) { float ge = em ? g * em[i] : g; bl[i] += ge * 0.5f * (l[i] + r[i]); }
+    } else
     for (uint32_t i = 0; i < n; i++) {
         float a_l, a_r;
         if (unity) { a_l = l[i]; a_r = r[i]; }
@@ -793,7 +850,8 @@ static int play_inst(void *c, uint32_t id, uint32_t base, uint32_t end, uint32_t
 static float scurve(uint32_t k) {
     if (k >= JOIN_N) return 1.0f;
     float z = (float)k * (1.57079633f / (float)JOIN_N), z2 = z * z;
-    float sn = z * (1.0f - z2 / 6.0f * (1.0f - z2 / 20.0f * (1.0f - z2 / 42.0f * (1.0f - z2 / 72.0f * (1.0f - z2 / 110.0f)))));
+    float sn = z * (1.0f - z2 * (1.0f / 6.0f) * (1.0f - z2 * (1.0f / 20.0f) * (1.0f - z2 * (1.0f / 42.0f) *
+                    (1.0f - z2 * (1.0f / 72.0f) * (1.0f - z2 * (1.0f / 110.0f))))));   /* CPU performance: no divides */
     return sn * sn;
 }
 /* 6u (2026-12-02, after loops recorded on the unit clicked at every restart): a loop that plays into the file's
@@ -801,8 +859,8 @@ static float scurve(uint32_t k) {
  * main did; 6l). Decided once a pass, near the end: if the file's end runs on into Start (the seam's second difference
  * no larger than 4 x the audio's own around it, and at most 0.002 of full scale) the restart stays seamless as 6l; else
  * the instances fade out over the last JOIN_N frames before the file's end and the main fades in from Start on the
- * join's S-curve, a 10.7 ms dip (Ableton's Clip Fade does the same, up to 4 ms). Measured on test recordings
- * (test recordings, 2026-12-02): the seam's high-frequency level 4-7.5 x the audio's before, 0.6-0.8 x
+ * join's S-curve, a 10.7 ms dip (Ableton's Clip Fade does the same, up to 4 ms). Measured on the owner's recordings
+ * (our recordings): the seam's high-frequency level 4-7.5 x the audio's before, 0.6-0.8 x
  * with this; 2.7 ms fades left 1.6-2.1 x, so the fade is all or nothing. Test sines 50 Hz-12 kHz stay seamless. */
 #define SEAM_FADE 1u
 #define SEAM_SMOOTH 2u
@@ -810,7 +868,7 @@ static float scurve(uint32_t k) {
 #define SEAM_PRE 4u                 /* 6w: this pass's restart is pre-rolled (below, in render) */
 #define SEAM_TWRAP 8u               /* 6w: the tail of a smooth seam goes on from Start at the file's end */
 #define SEAM_N 34u
-__attribute__((noinline)) static uint16_t seam_decide(void *c, uint32_t id, uint32_t base, uint32_t length) {
+__attribute__((noinline, section(".cave2"))) static uint16_t seam_decide(void *c, uint32_t id, uint32_t base, uint32_t length) {
     float la[SEAM_N], ra[SEAM_N], lb[SEAM_N], rb[SEAM_N];
     if (length < base + 2u * SEAM_N) return SEAM_FADE;
     if (!READ_NATIVE(c, 0, (int64_t)(length - SEAM_N), id, la, ra, (int)SEAM_N)) return SEAM_FADE;   /* not cached: fade */
@@ -829,10 +887,17 @@ __attribute__((noinline)) static uint16_t seam_decide(void *c, uint32_t id, uint
     }
     return SEAM_SMOOTH;
 }
+/* c5: 1 when every one of the n frames from q (frame << 32 | fraction, step st) is at least JOIN_N frames before the
+ * file's end, so the fade to the end leaves its gains as they are. Frames only grow over the block, so the last decides. */
+static int seam_far(uint64_t q, uint64_t st, uint32_t n, uint32_t length) {
+    uint32_t f = (uint32_t)((q + (uint64_t)(n ? n - 1u : 0u) * st) >> 32);
+    return f < length && length - f >= JOIN_N;
+}
 /* 6u: n gains of an instance from file frame pos (and frac) at the speed, times the fade to the file's end: 1 down to 0
  * over its last JOIN_N frames on the S-curve. */
 static void seam_env(float *g, uint32_t n, uint32_t pos, uint32_t frac, uint32_t inc_i, uint32_t inc_f, uint32_t length) {
     uint64_t q = (uint64_t)pos << 32 | frac, st = (uint64_t)inc_i << 32 | inc_f;
+    if (seam_far(q, st, n, length)) return;                   /* c5: no frame within JOIN_N of the end: nothing to do */
     for (uint32_t k = 0; k < n; k++, q += st) {
         uint32_t f = (uint32_t)(q >> 32), rem = f >= length ? 0u : length - f;
         if (rem < JOIN_N) g[k] *= scurve(rem);
@@ -843,7 +908,7 @@ static int32_t tick32(int64_t v) { return v > 0x7fffffffLL ? 0x7fffffff : v < -0
  * length in beats at the tempo now, under 2 beats to whole beats, else to the nearest multiple of the largest power of two
  * not above it. The loop is cut into Sync-length steps (one step when it holds fewer than 2: Slice), the part into as many
  * equal parts. Worked out again at every step, so a tempo change acts from the next step (design question 2, D). */
-static void plan_len(volatile struct pv_ext7 *x, uint8_t *t, uint32_t rl) {
+__attribute__((noinline, section(".cave2"))) static void plan_len(volatile struct pv_ext7 *x, uint8_t *t, uint32_t rl) {
     uint32_t L;
     if (x->beats) L = (uint32_t)x->beats * 960u;
     else {
@@ -866,7 +931,7 @@ static void plan_len(volatile struct pv_ext7 *x, uint8_t *t, uint32_t rl) {
 }
 /* The grid point of the next step; after the last, the loop's restart at the nearest multiple of Quantize, or of the
  * loop's length when that is shorter (spec, step 5). */
-static void next_point(volatile struct pv_state7 *s, unsigned i) {
+__attribute__((noinline, section(".cave2"))) static void next_point(volatile struct pv_state7 *s, unsigned i) {
     volatile struct pv_ext7 *x = &s->ext[i];
     if ((uint32_t)x->step + 1u < x->nsteps) { x->next_at = x->loop_at + (int32_t)((x->step + 1u) * x->step_ticks); return; }
     uint32_t L = x->nsteps * x->step_ticks, q = quant_ticks[s->pad[i].quant < PV_QUANTS ? s->pad[i].quant : 0u];
@@ -875,7 +940,7 @@ static void next_point(volatile struct pv_state7 *s, unsigned i) {
     int32_t r = g ? grid_off(e, g) : 0;
     x->next_at = tick32(r * 2 < (int32_t)g ? e - r : e - r + (int64_t)g);
 }
-static void step_plan(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint32_t base, uint32_t rl, int first) {
+__attribute__((noinline, section(".cave2"))) static void step_plan(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint32_t base, uint32_t rl, int first) {
     volatile struct pv_ext7 *x = &s->ext[i];
     (void)base;
     if (!t || !t[T_PLAYING] || !rl) { x->sact = 0; return; }
@@ -891,7 +956,7 @@ static void step_plan(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint
     next_point(s, i);
 }
 /* At a join in steps: the next step, or the loop's restart; 0 when Loop is off and the last step ended. */
-static int step_next(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint32_t base, uint32_t rl) {
+__attribute__((noinline, section(".cave2"))) static int step_next(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint32_t base, uint32_t rl) {
     volatile struct pv_ext7 *x = &s->ext[i];
     (void)base;
     if ((uint32_t)x->step + 1u < x->nsteps) x->step++;
@@ -906,8 +971,92 @@ static int step_next(volatile struct pv_state7 *s, unsigned i, uint8_t *t, uint3
     return 1;
 }
 
-static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t slot, float *bl, float *br, uint32_t n, uint8_t *t) {
-    volatile struct pv_pad7 *p = &s->pad[i];
+/* c6: 1 when a sample of l (or r) from frame `from` on is at full scale: |x| >= 1, infinity included, NaN not (as the
+ * float test it replaces, a >= 1.0f). On the bits: |x| is x without its sign bit; 1.0 is 0x3f800000, infinity
+ * 0x7f800000, NaN above it. The float loop compiled to about 25 instructions a sample (c6 emulator profile). */
+typedef uint32_t __attribute__((may_alias)) u32a;
+__attribute__((noinline)) static int clip_any(const float *l, const float *r, uint32_t from, uint32_t n) {
+    const u32a *L = (const u32a *)l, *R = (const u32a *)r;
+    uint32_t hit = 0;
+    if (R) for (uint32_t k = from; k < n; k++)
+        hit |= ((L[k] & 0x7fffffffu) - 0x3f800000u <= 0x40000000u) | ((R[k] & 0x7fffffffu) - 0x3f800000u <= 0x40000000u);
+    else for (uint32_t k = from; k < n; k++) hit |= (L[k] & 0x7fffffffu) - 0x3f800000u <= 0x40000000u;
+    return hit != 0u;
+}
+/* c8 (cheaper pad player; the owner approved 2 KB more flash for it, 2026-12-09): the first pad on a track whose bus this
+ * block holds only zeros (quiet), stereo, playing steadily. Stock Read writes the samples straight into the bus, then
+ * each becomes 0 + g x sample: what play_inst's steady stereo loop gives, bus + g x sample with the bus 0, without its
+ * zero-filled scratch copy. Frames Read leaves unwritten stay 0, as the scratch copy's zeros gave. The clip flag is
+ * taken in the same pass (as clip_any). Returns Read's result. */
+/* c11 (goal A, cutting the player's work, 2026-12-09): the bus is no longer zeroed before (dirty): a Read that
+ * succeeds writes all n frames [checked: emulator, bench/pads_read_full.py]; one that fails may leave frames
+ * unwritten, so then the bus is zeroed and Read runs again, as the zeroed bus of c8 had it. The clip flag is the
+ * largest magnitude reaching 1.0 (vmaxnm skips a NaN, counts an infinity: the same samples as clip_any's test). */
+__attribute__((noinline, section(".cave2"))) static int pad_direct(void *c, uint32_t id, uint32_t pos, float *bl, float *br,
+                                                                  uint32_t n, float g, int *clip) {
+    uint32_t tq = CPULOG_CYC;                                 /* c5t timing, as in read_wrap */
+    int ok = READ_NATIVE(c, 0, (int64_t)pos, id, bl, br, (int)n);
+    if (!ok) {
+        for (uint32_t i = 0; i < n; i++) { bl[i] = 0.0f; br[i] = 0.0f; }
+        ok = READ_NATIVE(c, 0, (int64_t)pos, id, bl, br, (int)n);
+    }
+    uint32_t tl = CPULOG_CYC;
+    CPULOG_T[2] += tl - tq;
+    float m0 = 0.0f, m1 = 0.0f, m2 = 0.0f, m3 = 0.0f;         /* c14: two frames a pass, four running maxima */
+    uint32_t i = 0;
+    for (; i + 2u <= n; i += 2u) {
+        float a = 0.0f + g * bl[i], b = 0.0f + g * br[i], a2 = 0.0f + g * bl[i + 1u], b2 = 0.0f + g * br[i + 1u];
+        bl[i] = a; br[i] = b; bl[i + 1u] = a2; br[i + 1u] = b2;
+        m0 = __builtin_fmaxf(m0, __builtin_fabsf(a)); m1 = __builtin_fmaxf(m1, __builtin_fabsf(b));
+        m2 = __builtin_fmaxf(m2, __builtin_fabsf(a2)); m3 = __builtin_fmaxf(m3, __builtin_fabsf(b2));
+    }
+    for (; i < n; i++) {
+        float a = 0.0f + g * bl[i], b = 0.0f + g * br[i];
+        bl[i] = a; br[i] = b;
+        m0 = __builtin_fmaxf(m0, __builtin_fabsf(a)); m1 = __builtin_fmaxf(m1, __builtin_fabsf(b));
+    }
+    *clip = __builtin_fmaxf(__builtin_fmaxf(m0, m1), __builtin_fmaxf(m2, m3)) >= 1.0f;
+    ST->tm[1] += CPULOG_CYC - tl;                             /* c12 */
+    return ok;
+}
+/* c13: n frames of a stereo pad at gain g added to the bus, as play_inst's steady loop (bus + g x sample), read
+ * through a scratch buffer as read_wrap does; the clip flag as in pad_direct. Returns Read's result. */
+__attribute__((noinline, section(".cave2"))) static int mix_steady(void *c, uint32_t id, uint32_t pos, float *bl, float *br, uint32_t n,
+                                               float g, int *clip) {
+    float l[MAX_FRAMES], r[MAX_FRAMES];
+    uint32_t tq = CPULOG_CYC;
+    int ok = READ_NATIVE(c, 0, (int64_t)pos, id, l, r, (int)n);
+    if (!ok) {
+        for (uint32_t i = 0; i < n; i++) { l[i] = 0.0f; r[i] = 0.0f; }
+        ok = READ_NATIVE(c, 0, (int64_t)pos, id, l, r, (int)n);
+    }
+    uint32_t tl = CPULOG_CYC;
+    CPULOG_T[2] += tl - tq;
+    float m0 = 0.0f, m1 = 0.0f, m2 = 0.0f, m3 = 0.0f;         /* c14: two frames a pass, four running maxima */
+    uint32_t i = 0;
+    for (; i + 2u <= n; i += 2u) {
+        float a = bl[i] + g * l[i], b = br[i] + g * r[i], a2 = bl[i + 1u] + g * l[i + 1u], b2 = br[i + 1u] + g * r[i + 1u];
+        bl[i] = a; br[i] = b; bl[i + 1u] = a2; br[i + 1u] = b2;
+        m0 = __builtin_fmaxf(m0, __builtin_fabsf(a)); m1 = __builtin_fmaxf(m1, __builtin_fabsf(b));
+        m2 = __builtin_fmaxf(m2, __builtin_fabsf(a2)); m3 = __builtin_fmaxf(m3, __builtin_fabsf(b2));
+    }
+    for (; i < n; i++) {
+        bl[i] += g * l[i]; br[i] += g * r[i];
+        m0 = __builtin_fmaxf(m0, __builtin_fabsf(bl[i])); m1 = __builtin_fmaxf(m1, __builtin_fabsf(br[i]));
+    }
+    *clip = __builtin_fmaxf(__builtin_fmaxf(m0, m1), __builtin_fmaxf(m2, m3)) >= 1.0f;
+    ST->tm[1] += CPULOG_CYC - tl;                             /* c12 timer: the gain loops */
+    return ok;
+}
+/* dirty (c11): the bus is the track's quiet stereo bus and not yet zeroed; render writes it whole (pad_direct) or
+ * zeroes it before anything else, and then clears *dirty. Left set when render returns before playing anything. */
+static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t slot, float *bl, float *br, uint32_t n, uint8_t *t,
+                   int *dirty) {
+    uint32_t r0 = CPULOG_CYC, rm = 0;                         /* c12 */
+    struct pv_pad7 *p = (struct pv_pad7 *)&s->pad[i];         /* c14: not volatile here: only the audio processor's
+                                                                 one thread touches the state (the interface reaches it
+                                                                 through messages only), so the compiler may keep fields
+                                                                 in registers between calls */
     uint32_t id = PV_ID0 + i;
     uint32_t length = 0, rate = 48000u;
     volatile struct pv_hold7 *hd = s->hld[i].needed && s->hld[i].frames ? &s->hld[i] : 0;
@@ -919,7 +1068,8 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
     int file_ok = length != 0;
     if (hd && !file_ok) { length = hd->total; rate = 48000u; }   /* the file is still opening: the hold */
     if (length == 0) return;                                  /* still opening */
-    volatile struct pv_ext7 *x = &s->ext[i];                  /* the part that plays (phase 4): Start ... Start + Length */
+    struct pv_ext7 *x = (struct pv_ext7 *)&s->ext[i];        /* the part that plays (phase 4): Start ... Start + Length;
+                                                                 c14: not volatile, as p */
     uint32_t base = x->start < length ? x->start : length - 1u, end = length;
     if (x->len && x->len < length - base) end = base + x->len;
     float speed = (rate >= 8000u && rate <= 192000u ? (float)rate : 48000.0f) * (1.0f / 48000.0f);
@@ -930,6 +1080,50 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
     int run = t && t[T_PLAYING];
     if (x->sact == 2u) step_plan(s, i, t, base, end - base, 1);   /* a start: the loop's first step */
     if (x->sact && !run) x->sact = 0;
+    uint32_t from = p->from < n ? p->from : 0u;               /* a start inside this block */
+    p->from = 0;
+    struct inst in;
+    uint32_t wrapped;
+    int clip_known = 0, clip_hit = 0;                         /* c8: the direct path took the clip flag already */
+    /* c6 (cheaper pad player): a pad playing steadily, the usual block. No tail, no start in the block, no hold, speed
+     * 1, no fade or join curve, no seam decided, at its level, far from the part's end and from the next join or
+     * pre-roll, not a look-ahead block, no loop prefetch due: the code below would play one instance through the
+     * block with no envelope and change nothing else, so do just that. The same call as the full path's. */
+    {
+        uint32_t pos = p->pos, m = JOIN_N + 4u * MAX_FRAMES + n;
+        int step_mode = x->sact || p->loop;
+        if (!p->tail && !from && !hd && file_ok && inc_i == 1u && !inc_f && !p->frac && x->emode == E_FULL &&
+            x->scnt >= JOIN_N && !x->seam && p->want && p->active && p->gain == p->lvl &&
+            pos < end && end - pos >= m &&
+            !(x->sact && (uint32_t)until_pad(s, i, t, (int64_t)x->next_at) < n + JOIN_N) &&
+            !(p->loop && !p->prefetched && end - (pos + n) < 2u * SC_BLOCK_FRAMES)) {
+            in.pos = pos; in.frac = 0; in.gain = p->gain; wrapped = pos;
+            x->env = 1.0f;
+            s->tm[0] += CPULOG_CYC - r0;                      /* c12: render's start, steady */
+            if (*dirty && br && *(volatile uint16_t *)(SC_SLOT(c, slot) + SC_S_CHANNELS) >= 2u) {   /* c8 */
+                gap = !pad_direct(c, id, pos, bl, br, n, in.gain, &clip_hit);
+                *dirty = 0;
+                in.pos = pos + n;
+                clip_known = 1;
+                goto mixed;
+            }
+            if (*dirty) { for (uint32_t k = 0; k < n; k++) { bl[k] = 0.0f; br[k] = 0.0f; } *dirty = 0; }
+            if (br) {                                         /* c13: play_inst's steady stereo case written out here
+                                                                 (one Read, no wrap: pos + n stays far from the end;
+                                                                 bus += g x sample), with the clip flag in the same
+                                                                 pass instead of clip_any over the bus afterwards */
+                gap = !mix_steady(c, id, pos, bl, br, n, in.gain, &clip_hit);
+                in.pos = pos + n;
+                clip_known = 1;
+                goto mixed;
+            }
+            gap = play_inst(c, id, base, step_mode ? length : end, 1u, 0u, step_mode ? 0 : p->loop, &in, p->lvl,
+                            bl, br, n, &ended, hd, file_ok, hst, 0);
+            if (step_mode) ended = 0;
+            goto mixed;
+        }
+    }
+    if (*dirty) { for (uint32_t k = 0; k < n; k++) { bl[k] = 0.0f; br[k] = 0.0f; } *dirty = 0; }   /* c11: the full path */
     if (p->tail) {                                            /* the instance before a restart or a join fades out */
         struct inst tl = {p->tpos, p->tfrac, p->tgain};
         float te[MAX_FRAMES];
@@ -949,11 +1143,9 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
         if ((sc && x->tcnt >= JOIN_N) || (!sc && (ended || tl.gain <= 0.0f))) { p->tail = 0; x->seam &= (uint16_t)~SEAM_TWRAP; }
         ended = 0;
     }
-    uint32_t from = p->from < n ? p->from : 0u;               /* a start inside this block */
-    p->from = 0;
-    struct inst in = {p->pos, p->frac, p->gain};
+    in.pos = p->pos; in.frac = p->frac; in.gain = p->gain;
     float target = p->want || x->soft ? p->lvl : 0.0f;        /* Fade Out: the level holds while the fade runs */
-    uint32_t wrapped = in.pos;
+    wrapped = in.pos;
     /* Phase 5. A join this block: in steps (Sync), the next step's grid point; with Sync None and Loop on, the end of
      * the part. There the instance playing becomes the tail (it plays on, fading out over 256 frames on the S-curve)
      * and the main instance starts its part, fading in on the same curve: the gains sum to 1 (spec, step 4). */
@@ -976,7 +1168,7 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
                                                                  end and the next starts after a gap: a smooth seam
                                                                  does not help there; fade at the end (since 6g it
                                                                  stopped dead, and the tail started at full level) */
-    /* 6w (the unit test 2026-12-02: Main, Start mid-file, still clicked at every restart on 6v). A loop whose part
+    /* 6w (the owner's unit test 2026-12-02: Main, Start mid-file, still clicked at every restart on 6v). A loop whose part
      * runs to the file's end has no audio after it, so its restart joined into silence: a dip (6u) or a hole where the
      * last Sync step outlasts the audio. When the file has audio before Start, the restart is pre-rolled instead: the
      * instance playing fades out over JOIN_N frames ending at the restart's grid point or at the file's end, whichever
@@ -1009,13 +1201,22 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
         uint32_t a = seg ? at : a0, e = seg ? n : at;
         if (e > a) {
             float em[MAX_FRAMES];
-            int faded = fade_run(x, em, e - a);
-            for (uint32_t k = 0; k < e - a && x->scnt < JOIN_N; k++, x->scnt++) em[k] *= scurve(x->scnt);
             int step_mode = x->sact || p->loop;               /* the main instance never wraps by itself: a loop
                                                                  restarts only at a join (5d: it wrapped at a block's end) */
-            if (step_mode && x->seam == SEAM_FADE) seam_env(em, e - a, in.pos, in.frac, inc_i, inc_f, length);
+            /* c5: no fade, no join curve and not near a fading seam: every gain would be 1, and g x 1 is g, so the
+             * player gets none (fade_run's only change in E_FULL is env = 1). */
+            int flat = x->emode == E_FULL && x->scnt >= JOIN_N &&
+                       !(step_mode && x->seam == SEAM_FADE &&
+                         !seam_far((uint64_t)in.pos << 32 | in.frac, (uint64_t)inc_i << 32 | inc_f, e - a, length));
+            int faded = 0;
+            if (flat) x->env = 1.0f;
+            else {
+                faded = fade_run(x, em, e - a);
+                for (uint32_t k = 0; k < e - a && x->scnt < JOIN_N; k++, x->scnt++) em[k] *= scurve(x->scnt);
+                if (step_mode && x->seam == SEAM_FADE) seam_env(em, e - a, in.pos, in.frac, inc_i, inc_f, length);
+            }
             gap |= play_inst(c, id, base, step_mode ? length : end, inc_i, inc_f, step_mode ? 0 : p->loop, &in, target,
-                             bl + a, br ? br + a : 0, e - a, &ended, hd, file_ok, hst, em);
+                             bl + a, br ? br + a : 0, e - a, &ended, hd, file_ok, hst, flat ? 0 : em);
             if (faded && !p->want) { in.gain = 0.0f; x->soft = 0; }   /* Fade Out done: silent */
             if (x->sact || p->loop) ended = 0;                /* a loop never ends by itself: past the file's end in
                                                                  a step, silence until the next; else the join (5e) */
@@ -1045,7 +1246,7 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
         }
         /* The join at frame `at`. */
         /* 5i: the tail starts at the level heard now, Fade In or Fade Out included, as a restart does (start_now);
-         * 5h used the level without the fade: a 5 ms burst at full level at each step during a fade (the unit
+         * 5h used the level without the fade: a 5 ms burst at full level at each step during a fade (the owner's unit
          * test 2026-12-01: clicks). */
         p->tail = 1; p->tpos = in.pos; p->tfrac = in.frac; p->tgain = in.gain * (x->emode == E_FULL ? 1.0f : x->env); x->tcnt = 0;
         if (p->tpos >= length && x->seam != SEAM_FADE) { p->tpos = base; p->tfrac = 0; }   /* 6u: unless the seam fades
@@ -1085,7 +1286,7 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
             if (!(x->seam & SEAM_TWRAP)) seam_env(te, n - at, tl.pos, tl.frac, inc_i, inc_f, length);   /* 6w: as in
                                                                  the blocks after; 6u left it out here, so a join in
                                                                  the last JOIN_N frames before the file's end played
-                                                                 the tail unfaded to the block's end: a reported click on
+                                                                 the tail unfaded to the block's end: the owner's click on
                                                                  6v at 127 BPM (up to 31 frames at full level) */
             int te_end = 0;
             gap |= play_inst(c, id, base, length, inc_i, inc_f, (x->seam & SEAM_TWRAP) != 0, &tl, tl.gain, bl + at,
@@ -1093,6 +1294,8 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
             p->tpos = tl.pos; p->tfrac = tl.frac; x->tcnt = (uint16_t)(n - at);
         }
     }
+mixed:
+    rm = CPULOG_CYC;                                          /* c12 */
     if (hd && file_ok && ((s->seq + i) & 7u) == 0u) {        /* the file's own blocks are cached: the hold is done */
         int all = 1;
         for (uint32_t b = 0; b < hd->n && all; b++) {
@@ -1102,10 +1305,7 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
         }
         if (all) hd->needed = 0;
     }
-    for (uint32_t k = from; k < n; k++) {                     /* clip flag: the track's input at full scale */
-        float a = bl[k] < 0.0f ? -bl[k] : bl[k], b = br ? (br[k] < 0.0f ? -br[k] : br[k]) : 0.0f;
-        if (a >= 1.0f || b >= 1.0f) { p->clip_hold = 255; break; }
-    }
+    if (clip_known ? clip_hit : clip_any(bl, br, from, n)) p->clip_hold = 255;      /* clip flag: the track's input at full scale */
     if (gap && SC_SLOT_OF(c, id) != slot) gap = 0;   /* closed during the read: not a dropout (R-4) */
     if (gap && !p->in_gap) p->gaps++;                        /* one count per dropout (review M-3) */
     p->in_gap = (uint8_t)gap;
@@ -1137,6 +1337,7 @@ static void render(volatile struct pv_state7 *s, unsigned i, void *c, uint16_t s
         p->prefetched = 1;
     }
     if (!p->want && p->gain <= 0.0f && !p->tail) { p->active = 0; p->in_gap = 0; }
+    if (rm) s->tm[2] += CPULOG_CYC - rm;                     /* c12: render's end */
 }
 
 /* Once a block: while any pad's look-ahead read has missed twice running, the card is behind (a slow or worn
@@ -1186,6 +1387,21 @@ static uint8_t hold_max(volatile struct pv_state7 *s, unsigned c) {
     return m;
 }
 
+/* c4 (survey O1, 2026-12-09): the status the interface reads (positions, states, meters, counts) is published every
+ * PUB_EVERY-th block, not every block: the screen reads it at most 60 times a second (every 25 blocks), so it is at
+ * most 5.3 ms older. The two per-block state changes it held run every block in pub_tick: the clip flag's hold
+ * count, and dropping a stopped pad's hold (render() reads that, so it is sound state). */
+#define PUB_EVERY 8u
+_Static_assert(24u % PUB_EVERY == 0u, "the Load and Record meter's hold is sent every 24 blocks");
+static void pub_tick(volatile struct pv_state7 *s) {
+    for (unsigned i = 0; i < PV_PADS; i++) {
+        volatile struct pv_pad7 *p = &s->pad[i];
+        volatile struct pv_hold7 *h = &s->hld[i];
+        if (p->clip_hold) p->clip_hold--;
+        if (h->needed && !p->want && !p->active) h->needed = 0;   /* stopped: no longer played */
+    }
+}
+
 static void publish(volatile struct pv_state7 *s, void *c, uint32_t recording, int playing, uint8_t *t) {
     pv_backup_on();
     volatile struct pv_status *a = PV_STATUS;
@@ -1203,7 +1419,7 @@ static void publish(volatile struct pv_state7 *s, void *c, uint32_t recording, i
         } else if (s->hld[i].needed && s->hld[i].total)
             pm = (uint16_t)((float)p->pos / (float)s->hld[i].total * 1000.0f);
         if (p->active) { heard |= 1u << i; used += pad_channels(c, i); }
-        if (p->clip_hold) { heard |= 1u << (16u + i); p->clip_hold--; }   /* clip flags in the upper half */
+        if (p->clip_hold) heard |= 1u << (16u + i);           /* clip flags in the upper half; held in pub_tick */
         ps->permille[i] = pm;
         tk->gap[i] = (uint16_t)p->gaps;
         pad_gaps += p->gaps;
@@ -1230,8 +1446,7 @@ static void publish(volatile struct pv_state7 *s, void *c, uint32_t recording, i
     a->magic = PV_MAGIC;
     volatile struct pv_recpub *rp = PV_RECPUB;
     for (unsigned i = 0; i < PV_PADS; i++) {
-        volatile struct pv_hold7 *h = &s->hld[i];
-        if (h->needed && !s->pad[i].want && !s->pad[i].active) h->needed = 0;   /* stopped: no longer played */
+        volatile struct pv_hold7 *h = &s->hld[i];             /* a stopped pad's hold dropped in pub_tick */
         rp->state[i] = (uint8_t)(s->rec[i].state | (h->needed ? PV_RS_NEEDED : 0u) | (h->started ? PV_RS_STARTED : 0u));
         rp->serial[i] = s->rec[i].serial;
     }
@@ -1244,7 +1459,7 @@ static void publish(volatile struct pv_state7 *s, void *c, uint32_t recording, i
         }
         else { me->lvl[k][0] = enc_db(s->pk[k][0]); me->lvl[k][1] = enc_db(s->pk[k][1]); }
     }
-    s->hpub = (uint8_t)(s->hpub + 1u >= 24u ? 0u : s->hpub + 1u);
+    s->hpub = (uint8_t)(s->hpub + PUB_EVERY >= 24u ? 0u : s->hpub + PUB_EVERY);   /* in blocks */
     volatile struct pv_rec7 *fr = &s->rec[s->focus & 15u];
     me->focus = s->focus;
     me->card = (uint8_t)((uint8_t)(s->cull_count << 1) | (s->overload ? 1u : 0u));
@@ -1302,10 +1517,10 @@ static int rec_waits_or_records(volatile struct pv_state7 *s, unsigned i) {
 }
 static int rec_mon(volatile struct pv_state7 *s, unsigned k, int *gov) {
     int rec = -1, play = -1, arm = -1;
-    for (unsigned i = 0; i < PV_PADS; i++) {                 /* several pads may play on a track (Excl Group): any
+    for (uint32_t pm = s->trk_pads[k]; pm; pm &= pm - 1u) {   /* several pads may play on a track (Excl Group): any
                                                                  with Rec Mon On lets the input through (review
-                                                                 2026-12-01 m-6) */
-        if (s->pad[i].track != k) continue;
+                                                                 2026-12-01 m-6). c7: the track's pads, in order */
+        unsigned i = (unsigned)__builtin_ctz(pm);
         if (rec < 0 && rec_waits_or_records(s, i)) rec = (int)i;
         if (arm < 0 && ((s->armed >> i) & 1u)) arm = (int)i;   /* armed: the blackbox's "Rec Active" (spec Recording:
                                                                  Auto hears the input while the pad is armed) */
@@ -1325,7 +1540,7 @@ static int rec_mon(volatile struct pv_state7 *s, unsigned k, int *gov) {
 }
 
 /* A track on pads (or crossfading): sound = a * stock player + (1 - a) * ig * live input; pads are added after. */
-static void mix_track(volatile struct pv_track7 *tr, uint8_t *bus, uint32_t n, const volatile struct snap *sn, int heard, int gov) {
+__attribute__((noinline, section(".cave2"))) static void mix_track(volatile struct pv_track7 *tr, uint8_t *bus, uint32_t n, const volatile struct snap *sn, int heard, int gov) {
     float a = tr->a, ig = tr->ig;
     float at = gov ? 0.0f : 1.0f, it = heard ? 1.0f : 0.0f;
     int pl_stereo = !bus[BUS_SILENT] && *(volatile uint32_t *)(bus + 4) && bus[BUS_ISSTEREO];
@@ -1334,6 +1549,14 @@ static void mix_track(volatile struct pv_track7 *tr, uint8_t *bus, uint32_t n, c
     if (stereo) BUS_STEREO(bus, &bl, &br);
     else bl = BUS_MONO(bus);
     if (!bl) return;
+    if (a == at && ig == it) {                                /* c13: no ramp in this block: the loop below with its
+                                                                 ramp steps left out (they change nothing) */
+        float k = (1.0f - a) * ig;
+        if (br) for (uint32_t i = 0; i < n; i++) { bl[i] = a * bl[i] + k * sn->l[i]; br[i] = a * br[i] + k * sn->r[i]; }
+        else for (uint32_t i = 0; i < n; i++) bl[i] = a * bl[i] + k * sn->l[i];
+        *(uint32_t *)(bus + 4) = n;
+        return;
+    }
     for (uint32_t i = 0; i < n; i++) {
         if (a < at) { a += FADE_STEP; if (a > at) a = at; }
         else if (a > at) { a -= FADE_STEP; if (a < at) a = at; }
@@ -1348,10 +1571,22 @@ static void mix_track(volatile struct pv_track7 *tr, uint8_t *bus, uint32_t n, c
 }
 
 int pads_player_process(uint8_t *tp, uint8_t *args) {
+    uint32_t t0 = CPULOG_CYC;                                 /* c5t timing */
     volatile struct pv_state7 *s = st();
     uint32_t ch = *(uint16_t *)(tp + TP_BUS);
     void *c = *(void **)(tp + TP_STREAM);
-    if (ch == 0u) { s->pr_c = c; block_begin(s, args); }
+    if (ch == 0u) {
+        s->pr_c = c; block_begin(s, args);
+        uint32_t pt = 0;
+        uint16_t tm[PV_TRACKS];
+        for (unsigned k = 0; k < PV_TRACKS; k++) tm[k] = 0;
+        for (unsigned i = 0; i < PV_PADS; i++) {
+            unsigned k = s->pad[i].track;
+            if (k < PV_TRACKS) { pt |= 1u << k; tm[k] = (uint16_t)(tm[k] | 1u << i); }
+        }
+        s->pad_tracks = (uint16_t)pt;
+        for (unsigned k = 0; k < PV_TRACKS; k++) s->trk_pads[k] = tm[k];
+    }
     uint32_t want = (uint32_t)s->want[0] | (uint32_t)s->want[1] << 8 | (uint32_t)s->want[2] << 16;
     if (want && c) {                                          /* 5k: the Waveform screen's block (PV_MSG_WANT) */
         s->want[0] = 0; s->want[1] = 0; s->want[2] = 0;
@@ -1367,13 +1602,24 @@ int pads_player_process(uint8_t *tp, uint8_t *args) {
     uint8_t *bus = 0;
     uint32_t n = 0;
     volatile struct snap *sn = &s->sn;
+    int quiet = 0;
     if (involved) {
         bus = ARGS_BUS(args, ch);
         n = bus ? BUS_FRAMES(bus) : 0u;
         if (!bus || n == 0 || n > MAX_FRAMES) involved = 0;
-        else snapshot(bus, n, sn);
+        else if (gov && !heard && tr->a == 0.0f && tr->ig == 0.0f) {   /* c5: player and input both silent and staying
+                                                                 so: mix_track's sum is 0 x player + 0 x input; only the
+                                                                 snapshot's stereo flag is needed, not its samples */
+            quiet = 1;
+            sn->stereo = !(bus[BUS_SILENT] || *(volatile uint32_t *)(bus + 4) == 0) && bus[BUS_ISSTEREO];
+        } else snapshot(bus, n, sn);
     }
-    if (ch < PV_TRACKS) {                                     /* the input meter (phase 3), before the player */
+    if (ch < PV_TRACKS && !(s->lr_on && s->lr_track == ch)) {   /* CPU performance (2026-12-08): the meters are
+                                                                  drawn only on the Load and Record page, for its
+                                                                  track; the others are not measured */
+        s->pk[ch][0] = 0.0f; s->pk[ch][1] = 0.0f;
+        if (s->hold_t == ch) s->hold_t = NO_HOLD;
+    } else if (ch < PV_TRACKS) {                              /* the input meter (phase 3), before the player */
         uint8_t *b = ARGS_BUS(args, ch);
         uint32_t m = b ? BUS_FRAMES(b) : 0u;
         float pl = 0.0f, pr = 0.0f;
@@ -1407,13 +1653,14 @@ int pads_player_process(uint8_t *tp, uint8_t *args) {
                 s->hold_i = (uint8_t)((s->hold_i + 1u) & 63u);
                 s->hacc[0] = 0; s->hacc[1] = 0; s->hsub = 0;
             }
-        } else if (s->hold_t == ch) s->hold_t = NO_HOLD;
+        }
     }
-    if (c && ch < PV_TRACKS) {                                /* recordings of this track's pads (phase 3) */
-        int snapped = involved;
-        for (unsigned i = 0; i < PV_PADS; i++) {
+    if (c && ch < PV_TRACKS && ((s->pad_tracks >> ch) & 1u)) {   /* recordings of this track's pads (phase 3) */
+        int snapped = involved && !quiet;
+        for (uint32_t pm = s->trk_pads[ch]; pm; pm &= pm - 1u) {   /* c7: the track's pads, in order */
+            unsigned i = (unsigned)__builtin_ctz(pm);
             volatile struct pv_rec7 *r = &s->rec[i];
-            if (s->pad[i].track != ch || (r->state != PV_RS_RECORDING && r->state != PV_RS_STOPPING)) continue;
+            if (r->state != PV_RS_RECORDING && r->state != PV_RS_STOPPING) continue;
             if (!snapped) {
                 uint8_t *b = ARGS_BUS(args, ch);
                 uint32_t m = b ? BUS_FRAMES(b) : 0u;
@@ -1452,7 +1699,10 @@ int pads_player_process(uint8_t *tp, uint8_t *args) {
     s->cur = (uint8_t)(tr ? ch : NO_TRACK);
     s->mute = (uint8_t)(involved && gov && !tr->warm);
     *(uint8_t **)(tp + TP_NEXT) = 0;
+    uint32_t tp0 = CPULOG_CYC, trs = 0;                       /* c12: trs, render's time in this call */
+    CPULOG_T[0] += tp0 - t0;                                  /* c12: T[0] the hook before the stock player */
     int ret = PLAYER_NATIVE(tp, args);
+    uint32_t tpl = CPULOG_CYC - tp0;
     *(uint8_t **)(tp + TP_NEXT) = next;
     s->mute = 0;
     s->cur = NO_TRACK;
@@ -1472,11 +1722,21 @@ int pads_player_process(uint8_t *tp, uint8_t *args) {
                                                     so the budget counts the takes PLAY will read (review I-3) */
     }
     if (c && ch < PV_TRACKS) {
-        if (involved) mix_track(tr, bus, n, sn, heard, gov);
+        float *ql = 0, *qr = 0;                               /* c8: the zeroed stereo bus, for the first pad */
+        if (quiet) {                                          /* c5: mix_track with a = at = 0 and ig = it = 0 */
+            if (sn->stereo) BUS_STEREO(bus, &ql, &qr);
+            else ql = BUS_MONO(bus);
+            if (ql) {
+                if (!qr) for (uint32_t i = 0; i < n; i++) ql[i] = 0.0f;   /* c11: a stereo bus is zeroed later, or not */
+                *(uint32_t *)(bus + 4) = n;
+            }
+        } else if (involved) mix_track(tr, bus, n, sn, heard, gov);
+        int dirty = quiet && ql && qr, none = 0;
         float *bl = 0, *br = 0;
-        for (unsigned i = 0; i < PV_PADS; i++) {
+        for (uint32_t pm = s->trk_pads[ch]; pm; pm &= pm - 1u) {   /* c7: the track's pads, in order */
+            unsigned i = (unsigned)__builtin_ctz(pm);
             volatile struct pv_pad7 *p = &s->pad[i];
-            if (!p->active || p->track != ch) continue;
+            if (!p->active) continue;
             if (p->want && s->seq - s->last_play[i] > DEADMAN_BLOCKS) { p->want = 0; p->pend = 0; }   /* fades out */
             uint16_t slot = SC_SLOT_OF(c, PV_ID0 + i);
             if (!s->hld[i].needed && (slot >= 64u || !*SC_SLOT(c, slot))) {
@@ -1488,22 +1748,33 @@ int pads_player_process(uint8_t *tp, uint8_t *args) {
                 n = BUS_FRAMES(bus);
                 if (n == 0 || n > MAX_FRAMES) break;
                 int stereo = bus[BUS_ISSTEREO] && !bus[BUS_SILENT];  /* any active stereo pad here (review M-2) */
-                for (unsigned j = i; j < PV_PADS && !stereo; j++)
-                    if (s->pad[j].active && s->pad[j].track == ch && pad_ch7(s, c, j) >= 2u) stereo = 1;
+                for (uint32_t qm = pm; qm && !stereo; qm &= qm - 1u) {   /* c7: this pad and the track's later ones */
+                    unsigned j = (unsigned)__builtin_ctz(qm);
+                    if (s->pad[j].active && pad_ch7(s, c, j) >= 2u) stereo = 1;
+                }
                 if (stereo) BUS_STEREO(bus, &bl, &br);
                 else { bl = BUS_MONO(bus); br = 0; }
                 if (!bl) break;
                 *(uint32_t *)(bus + 4) = n;
             }
-            render(s, i, c, slot, bl, br, n, *(uint8_t **)args);
+            uint32_t tr = CPULOG_CYC;
+            if (dirty && !(bl == ql && br == qr)) { for (uint32_t k = 0; k < n; k++) { ql[k] = 0.0f; qr[k] = 0.0f; } dirty = 0; }
+            render(s, i, c, slot, bl, br, n, *(uint8_t **)args, dirty ? &dirty : &none);
+            uint32_t rd = CPULOG_CYC - tr;
+            CPULOG_T[1] += rd; trs += rd;
         }
+        if (dirty) for (uint32_t k = 0; k < n; k++) { ql[k] = 0.0f; qr[k] = 0.0f; }   /* c11: no pad wrote it */
         if (ch == 0u) {
             uint8_t *t = *(uint8_t **)args;                    /* BlamArgs +0: the transport */
             cull(s);
             s->seq++;
-            publish(s, c, t && t[T_PLAYING] && t[T_RECORDING] ? 1u : 0u, t && t[T_PLAYING], t);
+            pub_tick(s);
+            if ((s->seq & (PUB_EVERY - 1u)) == 0u)
+                publish(s, c, t && t[T_PLAYING] && t[T_RECORDING] ? 1u : 0u, t && t[T_PLAYING], t);
         }
     }
+    CPULOG_T[3] += CPULOG_CYC - tp0 - tpl - trs;               /* c12: T[3] the hook after the stock player, render
+                                                                 excluded (until c11: the stock player) */
     if (next) {
         int (*fn)(uint8_t *, uint8_t *) = *(int (**)(uint8_t *, uint8_t *))(*(uint8_t **)next + 0xc);
         return fn(next, args);
@@ -1544,9 +1815,9 @@ int pads_cache_read(void *c, uint32_t r1, int64_t pos, uint32_t id, float *l, fl
     return ok;
 }
 
-/* 7a: instead of Cobalt's output-node process (pointer 0x0806AA00, Phones Src AUTO): the preview is added to the CUE
+/* 7a: instead of Cobalt's output-node process (pointer 0x0806B3A0, Phones Src AUTO): the preview is added to the CUE
  * bus, then Cobalt's, then stock. While it sounds, AUTO hears CUE (Cobalt's hold count, 100 ms). */
-const volatile uint32_t pads_out_target = 0x0804e21du;        /* tools/make_release.py writes Cobalt's cue_out_process */
+const volatile uint32_t pads_out_target = 0x0804e3adu;        /* tools/make_release.py writes Cobalt's cue_out_process */
 #define CUE_BUS 15u
 #define CUE_STATE ((volatile uint32_t *)0x38800660u)          /* Cobalt's struct cue_state: magic, src, hold */
 __attribute__((noinline, section(".cave2"))) static void prev_render(volatile struct pv_state7 *s, uint8_t *ctx) {
@@ -1576,12 +1847,12 @@ __attribute__((section(".cave2"))) unsigned pads_out_process(uint8_t *obj, uint8
     return ((unsigned (*)(uint8_t *, uint8_t *))pads_out_target)(obj, ctx);
 }
 
-/* 7b: instead of Cobalt's mixer-node process (pointer 0x0806AF38). Stock mixes a strip only when its track has an input
- * (strip + 6, setting 0x112) or takes (strip + 0xA, setting 0x16D: read, 0x0804FD5E; measured: emulator 2026-12-03), so a
- * pad on a track with neither was silent (the unit, 2026-12-03). While a track is on pads, or a pad on it still
+/* 7b: instead of Cobalt's mixer-node process (pointer 0x0806B8D8). Stock mixes a strip only when its track has an input
+ * (strip + 6, setting 0x112) or takes (strip + 0xA, setting 0x16D: read, 0x0804FF0E; measured: emulator 2026-12-03), so a
+ * pad on a track with neither was silent (the owner's unit, 2026-12-03). While a track is on pads, or a pad on it still
  * fades, its takes byte is 2 for this call. Mixer::Process reads its settings first and stores 0 or 1, so a 2 left
  * afterwards is ours and goes back to 0; anything else is stock's new value and stays. */
-const volatile uint32_t pads_mix_target = 0x0804fbadu;        /* tools/make_release.py writes Cobalt's cue_mixer_process */
+const volatile uint32_t pads_mix_target = 0x0804fd5du;        /* tools/make_release.py writes Cobalt's cue_mixer_process */
 #define MX_STRIP(m, k) ((volatile uint8_t *)(m) + 0x20u + (uint32_t)(k) * 0x130u)
 #define MX_TAKES 0xau
 __attribute__((section(".cave2"))) unsigned pads_mixer_process(uint8_t *mixer, uint8_t *ctx) {
@@ -1593,8 +1864,27 @@ __attribute__((section(".cave2"))) unsigned pads_mixer_process(uint8_t *mixer, u
     }
     for (unsigned k = 0; k < PV_TRACKS; k++)
         if (((on >> k) & 1u) && !MX_STRIP(mixer, k)[MX_TAKES]) MX_STRIP(mixer, k)[MX_TAKES] = 2;
-    unsigned r = ((unsigned (*)(uint8_t *, uint8_t *))pads_mix_target)(mixer, ctx);
+    /* c2 (2026-12-08): every control change on any track makes the interface send setting 0x16D (has takes) for all
+     * 12 tracks [measured: emulator, the stock setter]; Mixer::Process stores it before its mix loop, so a 0 there
+     * overwrote the 2 above and the track was skipped for that block: a 32-frame silence per knob step on every
+     * track playing only pads (the owner's unit, captured 2026-12-08). Such a 0 becomes 1 here (stock stores any non-zero
+     * value as 1: read, 0x080503f2); after the call those tracks go back to 0, stock's value. Events: 24 bytes,
+     * +0 command (0x39 set), +8 node, +12 setting, +16 value; count at +0x600 (EventList::Get, read). */
+    uint32_t conv = 0;
+    if (on) {
+        volatile uint8_t *el = (volatile uint8_t *)GET_EVENTS(ctx, *(volatile uint32_t *)(mixer + 24));
+        uint32_t cnt = *(volatile uint32_t *)(el + 0x600);
+        for (uint32_t i = 0; i < cnt && i < 64u; i++) {
+            volatile uint8_t *e = el + 24u * i;
+            uint32_t node = *(volatile uint32_t *)(e + 8);
+            if (e[0] != 0x39u || *(volatile uint16_t *)(e + 12) != 0x16du || node >= PV_TRACKS || !((on >> node) & 1u))
+                continue;
+            if (*(volatile int32_t *)(e + 16) == 0) { *(volatile int32_t *)(e + 16) = 1; conv |= 1u << node; }
+            else conv &= ~(1u << node);                       /* the last value for the track wins, as in stock */
+        }
+    }
+    unsigned r =((unsigned (*)(uint8_t *, uint8_t *))pads_mix_target)(mixer, ctx);
     for (unsigned k = 0; k < PV_TRACKS; k++)
-        if (MX_STRIP(mixer, k)[MX_TAKES] == 2u) MX_STRIP(mixer, k)[MX_TAKES] = 0;
+        if (MX_STRIP(mixer, k)[MX_TAKES] == 2u || ((conv >> k) & 1u)) MX_STRIP(mixer, k)[MX_TAKES] = 0;
     return r;
 }

@@ -10,10 +10,7 @@ const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('#downl
 if(crypto.createHash('sha256').update(fs.readFileSync(mod)).digest('hex')!==manifest.patched_sha256)throw Error('Browser patch checksum mismatch');console.log('PASS browser patch produces exact expected bytes');
 await page.locator('#file').setInputFiles(mod);await page.locator('#go').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('ERROR:'));
 if(await page.locator('#download').isVisible())throw Error('Downloaded for wrong input');console.log('PASS browser refuses already-patched input');
-await page.locator('#restore').check();await page.locator('#go').click();await page.locator('#download').waitFor({state:'visible'});
-const [restoreDl]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);const original=path.join(tmp,'restored.bin');await restoreDl.saveAs(original);
-if(!fs.readFileSync(original).equals(fs.readFileSync(stock)))throw Error('Restore differs');console.log('PASS browser restore reconstructs original byte-for-byte');
-const bad=path.join(tmp,'bad.bin');fs.writeFileSync(bad,'wrong firmware');await page.locator('#restore').uncheck();await page.locator('#file').setInputFiles(bad);await page.locator('#go').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('ERROR:'));
+const bad=path.join(tmp,'bad.bin');fs.writeFileSync(bad,'wrong firmware');await page.locator('#file').setInputFiles(bad);await page.locator('#go').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('ERROR:'));
 if(await page.locator('#download').isVisible())throw Error('Downloaded for bad input');console.log('PASS browser refuses unsupported firmware');
 }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

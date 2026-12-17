@@ -2,9 +2,9 @@
 /* alpha.6 (from C16): three ART-cached 0x081-page slots reuse the stock PCM24 function bodies in place. */
 MEMORY {
  CAVE (rx) : ORIGIN = 0x080B8000, LENGTH = 0x8000
- HOT (rx) : ORIGIN = 0x08108DF4, LENGTH = 0xA4
- HOTDM (rx) : ORIGIN = 0x08108C8C, LENGTH = 0x48
- HOTDS (rx) : ORIGIN = 0x08108CD4, LENGTH = 0x70
+ HOT (rx) : ORIGIN = 0x08109178, LENGTH = 0xA4
+ HOTDM (rx) : ORIGIN = 0x08109010, LENGTH = 0x48
+ HOTDS (rx) : ORIGIN = 0x08109058, LENGTH = 0x70
 }
 SECTIONS {
   .cave : { *(.text .text.* .rodata .rodata.*) } > CAVE

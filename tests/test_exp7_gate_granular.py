@@ -17,7 +17,7 @@ report={}
 
 # ---- 1. Gate encoder acceleration (real native knob, TRACK and MIXER widgets).
 def turn_at(w,delta,ms):
- clock[0]+=ms;w32(u,0x3001eb3c,clock[0]);return call(u,S['gate_turn'],w,delta&0xffffffff)
+ clock[0]+=ms;w32(u,0x3001ef04,clock[0]);return call(u,S['gate_turn'],w,delta&0xffffffff)
 setup(1,0,-60000);k=P+0xbe0+0x8f0;t=T+0xde48
 # Slow travel (one event per second) keeps exp.6's fine behavior exactly.
 # Native fine travel: 80 units per 0.1 dB above -48 dB, 160 below.
@@ -58,7 +58,7 @@ report['encoder']=dict(fast_up_events=n_up,fast_down_events=n_down,medium_up_eve
 # ---- 2. MIXER Gate meters on the Gate fader's scale (real stock dB lookup).
 g,_,_=GF.gsetup()
 pub=[]
-for addr,n in ((0x804bab0,1),(0x804bacc,2)):
+for addr,n in ((0x804bc00,1),(0x804bc1c,2)):
  GF.stub(g,addr,lambda q,n=n:pub.append([struct.unpack('<f',struct.pack('<I',q.reg_read(r)))[0] for r in (UC_ARM_REG_S0,UC_ARM_REG_S1)[:n]]))
 mix=0x24048000;GS7=M['symbols']['gate7']
 w32(g,0x38800400,0x4e473937)
@@ -86,7 +86,7 @@ mono=publish(0x1ae,2,10**(-48/20),0.,False)
 check(abs((mono[0]+60)/60-(48./84.))<2e-3,'mono Gate meter uses the same mapping')
 check(publish(4,3,.5,.5,True)==[-33.,-34.],'Vol selection publishes native values unchanged')
 check(publish(0x1ae,12,.5,.5,True)==[-33.,-34.],'MAIN (channel 12) publishes native values unchanged')
-for at in (0x804f8be,0x804f9c6,0x804f9e0):
+for at in (0x804fa6e,0x804fb76,0x804fb90):
  check(any(p['name']=='Gate input meter '+hex(at) for p in M['patches']),'MIXER meter publication routed through the Gate wrapper '+hex(at))
 
 # ---- 3. Granular: coherent settings unchanged; decorrelated louder; loop gain unchanged.

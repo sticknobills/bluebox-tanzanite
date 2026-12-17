@@ -1,13 +1,14 @@
-/* Desktop BL 0x08137496 -> stock flip 0x0810134c.
+/* Desktop BL 0x08137b66 -> stock flip 0x08101430.
  * Draw two 3x14 bars to the right of the narrowed clock label, before flipping.
- * Stock back-buffer getter 0x0810139a remains in use; neither UI layout nor
+ * Stock back-buffer getter 0x0810147e remains in use; neither UI layout nor
  * framebuffer addresses are assumed beyond the checked descriptor format.
  */
 #include "shared.h"
+#include "has_takes_m4.h"                               /* CPU performance c4, survey S1 */
 typedef void (*flip_fn)(void *,int,int,int);
 typedef const uint8_t *(*buffer_fn)(void *,int);
-#define STOCK_FLIP ((flip_fn)0x0810134du)
-#define STOCK_BACKBUFFER ((buffer_fn)0x0810139bu)
+#define STOCK_FLIP ((flip_fn)0x08101431u)
+#define STOCK_BACKBUFFER ((buffer_fn)0x0810147fu)
 static int valid_buffer(uint32_t a, uint32_t size) {
     return (a >= 0xc0000000u && a <= 0xc4000000u-size) ||
            (a >= 0x24000000u && a <= 0x24080000u-size) ||
@@ -34,7 +35,8 @@ void gate_ux_draw(uint8_t *px,unsigned stride,unsigned fmt,unsigned bpp);
 #define PV_IFACE_MAGIC (*(volatile const uint32_t *)0x38800ee0u)
 #define PV_BAR_USED (*(volatile const uint32_t *)0x38800eecu)
 #define PV_BAR_RED_UNTIL (*(volatile const uint32_t *)0x38800ef0u)
-#define PV_GET_TICK ((uint32_t (*)(void))0x0810d64du)
+#define PV_GET_TICK() (*(volatile const uint32_t *)0x3001727cu)   /* the FreeRTOS tick, ms, as Pads view writes the
+                                                                  bar's time since c4 (pads_shared.h PV_TICK_MS) */
 static void streams_draw(uint8_t *px,unsigned w,unsigned fmt,unsigned bpp) {
     if (PV_IFACE_MAGIC!=0x56444150u) return;
     unsigned used=PV_BAR_USED;
@@ -82,7 +84,7 @@ static void draw(const uint8_t *d) {
 /* Pads view message box (Codebase, Messages, 2026-11-29): the flip goes through this word, which
  * tools/make_release.py points at pads_flip (it draws the box over everything, then flips). Built alone,
  * it is the stock flip. */
-const volatile uint32_t cpu_flip_target = 0x0810134du;
+const volatile uint32_t cpu_flip_target = 0x08101431u;
 void cpu_present(void *display,int layer,int a2,int a3) {
     draw(STOCK_BACKBUFFER(display,layer));
     ((flip_fn)cpu_flip_target)(display,layer,a2,a3);

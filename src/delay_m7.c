@@ -38,11 +38,11 @@ typedef void *(*queue_fn)(void *,unsigned);
 typedef int (*event_fn)(void *,unsigned,void *);
 typedef void (*stereo_fn)(void *,float **,float **);
 typedef unsigned (*port_fn)(uint8_t *);
-#define fw_bus ((bus_fn)0x0805331du)
-#define fw_frames ((frames_fn)0x0804cd41u)
-#define fw_queue ((queue_fn)0x080532d5u)
-#define fw_next_ev ((event_fn)0x0804e1b9u)
-#define fw_stereo ((stereo_fn)0x0804ce19u)
+#define fw_bus ((bus_fn)0x080534f5u)
+#define fw_frames ((frames_fn)0x0804ced1u)
+#define fw_queue ((queue_fn)0x080534adu)
+#define fw_next_ev ((event_fn)0x0804e349u)
+#define fw_stereo ((stereo_fn)0x0804cfa9u)
 struct fw_ev {uint8_t type,pad[11];uint16_t id,reserved;int32_t value;uint32_t tail;};
 static inline float rv_clamp(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 static inline float rv_exp2(float x)
@@ -57,8 +57,8 @@ static inline float rv_exp2(float x)
     v.u += (uint32_t)((int)fl) << 23;
     return v.f;
 }
-#define fw_dly_body ((process_fn)FN(0x0805287c))
-#define fw_line_read ((line_fn)FN(0x080593ec))
+#define fw_dly_body ((process_fn)FN(0x08052a50))
+#define fw_line_read ((line_fn)FN(0x08059768))
 typedef void (*line_fn)(uint32_t *line, void *bus, int ch);
 
 #define D_FLUTTER 0x3a           /* shown as Drift */
@@ -223,7 +223,7 @@ void dly_read(uint32_t *line, void *bus, int ch)
  * envelope). Copy it while valid, before the native delay mutates the bus.
  * Pure Delay/Granular leave capture_n zero and retain their previous path. */
 unsigned dly_input_gate(void *gate,void *input,void **output,unsigned advance) {
-    unsigned result=((unsigned (*)(void *,void *,void **,unsigned))0x0804df55u)(gate,input,output,advance);
+    unsigned result=((unsigned (*)(void *,void *,void **,unsigned))0x0804e0e5u)(gate,input,output,advance);
     if(XS->magic==X_MAGIC && XS->capture_n && XS->capture_n<=32 &&
        gate==(uint8_t *)XS->owner+0x124 && XS->capture_l && XS->capture_r) {
         struct bus *b=(struct bus *)*output;
@@ -239,11 +239,11 @@ unsigned dly_input_gate(void *gate,void *input,void **output,unsigned advance) {
 
 /* Native body, events only. The stock body handles every queue event (params,
  * on/off, reset, tempo) and per-block parameter updates, then takes its own
- * idle exit (0x08052964) when the input gate at +0x124 reports idle and line
+ * idle exit (0x08052b38) when the input gate at +0x124 reports idle and line
  * flag +0x80 is set. Present exactly that state for one call: a silent bus,
  * gate[0x14]=1 with countdown [0x18]=0, flag 1. Restore the gate's tracking
  * fields, the flag and the bus afterwards. Events never write those fields;
- * +0x80 is written only by the line writer (0x08059534) during processing. */
+ * +0x80 is written only by the line writer (0x080598b0) during processing. */
 static void dly_body_events(uint8_t *obj,void *ctx,struct bus *b) {
     uint8_t *gate=obj+0x124;
     uint8_t g14=gate[0x14],g15=gate[0x15],flag=obj[0x80],silent=b->silent;
@@ -254,7 +254,7 @@ static void dly_body_events(uint8_t *obj,void *ctx,struct bus *b) {
     gate[0x14]=g14;gate[0x15]=g15;*(uint32_t *)(gate+0x18)=g18;
 }
 
-/* Replaces the desktop delay process slot (0x0806b014, stock FUN_08053178). */
+/* Replaces the desktop delay process slot (0x0806b9b4, stock 0x0805334c). */
 unsigned dly_process(uint8_t *obj, void *ctx)
 {
     struct dly_shared *d = dly_state();
@@ -310,7 +310,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         /* Native large arena has no recoverable out-of-memory return. The
          * constructor preflight avoids it; acknowledge fallback to the UI. */
         uint32_t msg[6]={0x39,0,*(uint32_t *)(obj+0x18),G_MODE,0,0};
-        ((void (*)(void *,void *))0x0804e1e9u)((uint8_t *)ctx+0x1529c,msg);
+        ((void (*)(void *,void *))0x0804e379u)((uint8_t *)ctx+0x1529c,msg);
         GS->mode=0;XS->mode=0;
     }
     int gated=XS->mode==3 || XS->mode==4 || XS->duck_mix>0.f || XS->rev_mix>0.f;
@@ -423,7 +423,7 @@ unsigned delay_reverb_process(uint8_t *obj,void *ctx) {
 /* Native graph creates the single delay before audio starts. Reset volatile FX
  * state there so backup SRAM cannot replay a stale send on a later boot. */
 unsigned dly_construct(uint8_t *obj) {
-    unsigned result=((unsigned (*)(uint8_t *))0x08052479u)(obj);
+    unsigned result=((unsigned (*)(uint8_t *))0x0805264du)(obj);
     backup_enable();PWR_CR1|=1u<<8;
     DS->magic=0;
     (void)dly_state();
@@ -436,7 +436,7 @@ unsigned dly_construct(uint8_t *obj) {
     float *buffer=0;
     if(cursor>=0xc0000000u && cursor<=limit && G_BYTES<=limit-cursor &&
        cursor<=0xc3400000u-G_BYTES)
-        buffer=((void *(*)(unsigned))0x080412a5u)(G_BYTES);
+        buffer=((void *(*)(unsigned))0x080413f1u)(G_BYTES);
     g_reset(GS,obj,buffer);
     x_reset(XS,obj);
     rc_reset(RC,obj);

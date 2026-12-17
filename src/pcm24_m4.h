@@ -55,25 +55,25 @@ void record_pcm24_fast(const float *src,int count,uint8_t *dst,int stride) {
 void record_pcm24_stereo(const float *l,const float *r,int n,uint8_t *dst) {
     record_pcm24_stereo_pack(l,r,n,dst);
 }
-/* Replaces the native stereo-left BL at 0x0810aa50 (block 0x0810aa2e..aa71 is
+/* Replaces the native stereo-left BL at 0x0810adb6 (block 0x0810ad94..aa71 is
  * hash-pinned). There r0=L source, r1=frames, r2=destination; caller sp+0x24
- * holds the partner index and sp+0x28 the source byte offset; r8 is the
- * storage object. Run the pure native descriptor helper 0x0810c312 early to get
+ * holds the partner index and sp+0x28 the source byte offset (1.5.5: sp+0x2c); r8 is the
+ * storage object. Run the pure native descriptor helper 0x0810c680 early to get
  * R, pack both channels once, set native r7=source offset as the replaced R
- * pass would, and resume at 0x0810aa70 (b 0x0810a96c). */
+ * pass would, and resume at 0x0810add6 (b 0x0810acd4). */
 __attribute__((naked)) void record_pcm24_stereo_bridge(void) {
     __asm volatile(
     "push {r4-r6,lr}\n"
     "mov r4,r0\nmov r5,r1\nmov r6,r2\n"
     "ldr r1,[sp,#0x34]\n"
     "ldr.w r0,[r8]\n"
-    "bl 0x0810c312\n"
+    "bl 0x0810c680\n"
     "ldr r1,[r0]\n"
-    "ldr r0,[sp,#0x38]\n"
+    "ldr r0,[sp,#0x3c]\n"
     "add r1,r0\n"
     "mov r0,r4\nmov r2,r5\nmov r3,r6\n"
     "bl record_pcm24_stereo\n"
-    "ldr r7,[sp,#0x38]\n"
+    "ldr r7,[sp,#0x3c]\n"
     "pop {r4-r6,lr}\n"
     "add lr,lr,#0x1c\n"
     "bx lr\n");

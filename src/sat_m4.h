@@ -1,15 +1,15 @@
 #include "granular_params.h"
 #include "shoegaze_params.h"
 #include "tape_params.h"
-/* Desktop 1.5.2 native parameter registration; verified unused id 0x43.
+/* Desktop 1.5.5 native parameter registration; verified unused id 0x43.
  * Preserve the final stock definition/default before appending our own. */
 typedef void (*def_fn)(void *,unsigned,unsigned,const char *,int,int,const char *);
-#define STOCK_DEF ((def_fn)0x08134c8du)
+#define STOCK_DEF ((def_fn)0x081353c1u)
 void sat_defs(void *table,unsigned id,unsigned type,const char *label,int min,int max,const char *key) {
     STOCK_DEF(table,id,type,label,min,max,key);
     STOCK_DEF(table,0x43,8,"Saturate:",0,1000,"mstdrive");
     static const char *const sat_modes[]={"Soft","Tape"};
-    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x08134c39u)
+    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x0813536du)
         (table,MT_MODE,"Sat Mode:",sat_modes,2,"mstsatmode");
     STOCK_DEF(table,MT_TONE,8,"Tape Tone:",0,1000,"msttapetone");
     STOCK_DEF(table,MT_OUTPUT,7,"Sat Out:",-12000,6000,"mstsatout");
@@ -18,7 +18,7 @@ void sat_defs(void *table,unsigned id,unsigned type,const char *label,int min,in
     STOCK_DEF(table,0x4a,1,"Pitch:",-12,12,"dlypitch");
     STOCK_DEF(table,0x4b,4,"Pitch:",0,1,"dlypitchon");
     static const char *const modes[]={"Warp delay","Granular","Tape","Ducked","Reverse","Delay"};
-    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x08134c39u)
+    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x0813536du)
         (table,G_MODE,"Mode:",modes,6,"dlymode");
     STOCK_DEF(table,G_POS,8,"Position:",0,1000,"grnposition");
     STOCK_DEF(table,G_SIZE,1,"Size ms:",20,250,"grnsize");
@@ -37,7 +37,7 @@ void sat_defs(void *table,unsigned id,unsigned type,const char *label,int min,in
     STOCK_DEF(table,0x1ae,7,"Gate:",-96000,-12000,"ngthreshold");
     /* Keep the original style ordinals; only the final row is experimental. */
     static const char *const styles[]={"Tight Ambience","Bright Room","Large Room","Wide Slap","Notchy Ambiance","Reso Room","Marble Hall","Chamber","Dark Hall","Small Hall","Gated","Arena","Long Bright Bloom","Gravitas","Clouds","Gazer"};
-    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x08134c39u)
+    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x0813536du)
         (table,0x155,"Style:",styles,16,"r2style");
     STOCK_DEF(table,SG_SAT,8,"Saturate:",0,1000,"sgsat");
     STOCK_DEF(table,SG_SIZE,8,"Size:",0,1000,"sgsize");
@@ -47,8 +47,14 @@ void sat_defs(void *table,unsigned id,unsigned type,const char *label,int min,in
     STOCK_DEF(table,SG_HICUT,1,"Hi C:",500,16000,"sghicut");
     STOCK_DEF(table,SG_LOCUT,1,"Lo C:",20,2000,"sglocut");
 }
+/* Phones Src: CUE, MAIN and Cobalt's AUTO. Instead of its definition's call (0x08136006): 1.5.5 keeps the count 2 in a
+ * register it uses for the next settings too, so the count is changed here, not in the stock code. */
+void cue_phones_def(void *table,unsigned id,const char *label,const char *const *names,unsigned count,const char *key) {
+    (void)count;
+    ((void (*)(void *,unsigned,const char *,const char *const *,unsigned,const char *))0x0813536du)(table,id,label,names,3,key);
+}
 typedef void (*add_fn)(void *,unsigned,int);
-#define STOCK_ADD ((add_fn)0x0812028fu)
+#define STOCK_ADD ((add_fn)0x081208a3u)
 void sat_default(void *set,unsigned id,int value) {
     STOCK_ADD(set,id,value);
     STOCK_ADD(set,0x43,0);

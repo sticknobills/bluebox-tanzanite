@@ -255,7 +255,7 @@ static struct wtile *tile_get(struct pv_ui *u, int32_t k, float spp) {   /* the 
  * (descriptor +0x12) [measured: emulator, 2026-12-01]. Peak: the larger channel's largest magnitude (spec). Under 16
  * samples a pixel, ours (5m, 2026-12-01): the column's lowest and highest sample of either channel, drawn as a
  * span joined to the next column; the blackbox draws a line through each column's mean of (left + right) / 2, which
- * loses fast content and so jumped in size from the peak columns at 16 (the 5l unit test). */
+ * loses fast content and so jumped in size from the peak columns at 16 (the owner's 5l unit test). */
 static volatile float *wblk(unsigned i, uint32_t K, volatile float **right, uint32_t *valid) {
     uint16_t id = (uint16_t)(PV_ID0 + i);
     for (unsigned k = 0; k < 288u; k++) {

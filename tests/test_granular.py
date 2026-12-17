@@ -8,7 +8,7 @@ GS=0x38800000;GMODE=0x1a0;GPOS=0x1a1;GSIZE=0x1a2;GDENS=0x1a3;GJIT=0x1a4;GFREEZE=
 GWR=48;GVALID=52;GPEAK=64;GSPAWN=68;GFADE=72
 # Constructor preflight executes the REAL bump allocator (no allocator stub).
 for remaining,expected in [(768000,True),(767999,False),(0,False)]:
- u=machine();stub(u,0x8052478,lambda u:u.reg_write(UC_ARM_REG_R0,42))
+ u=machine();stub(u,0x805264c,lambda u:u.reg_write(UC_ARM_REG_R0,42))
  w32(u,0x24000004,0xc0010000);w32(u,0x24000000,0xc0010000+remaining)
  # Corrupt retained state must never be treated as a valid old heap pointer.
  u.mem_write(GS,b'\xff'*168)
@@ -21,9 +21,9 @@ for remaining,expected in [(768000,True),(767999,False),(0,False)]:
  check(u32(u,GS+GVALID)==0 and u32(u,GS+12)==0,'constructor resets grain history and starts in Normal '+str(remaining))
 # Invalid or exhausted arena values cannot reach the assert-on-failure allocator.
 for cursor,limit in [(0,0xc2000000),(0x24001000,0xc2000000),(0xc0100000,0xc00fffff),(0xc33fff00,0xc4000000)]:
- u=machine();stub(u,0x8052478,lambda u:u.reg_write(UC_ARM_REG_R0,42))
+ u=machine();stub(u,0x805264c,lambda u:u.reg_write(UC_ARM_REG_R0,42))
  w32(u,0x24000004,cursor);w32(u,0x24000000,limit)
- stub(u,0x80412a4,lambda u:(_ for _ in ()).throw(AssertionError('unsafe arena allocation')))
+ stub(u,0x80413f0,lambda u:(_ for _ in ()).throw(AssertionError('unsafe arena allocation')))
  call(u,SYMS['dly_construct'],DOBJ)
  check(u32(u,GS+8)==0 and u32(u,0x24000004)==cursor,'unsafe arena range safely refused '+hex(cursor)+'/'+hex(limit))
 # Read/write instrumentation checks the actual ARM engine at a cold start.
@@ -111,7 +111,7 @@ check(f32(u,GS+GFADE)==0 and all(u32(u,GS+88+i*20+16)==0 for i in range(4)),'ret
 check(u32(u,GS+GPEAK)<=4,'grain cap survives all native mode/parameter transitions')
 # No audio-time allocator, even when rapidly selecting modes/size/freeze.
 def bad_alloc(u):raise AssertionError('allocation in audio callback')
-stub(u,0x80412a4,bad_alloc)
+stub(u,0x80413f0,bad_alloc)
 for n in range(100):dblock(u,ZERO,evs=[(GMODE,n%2),(GFREEZE,n%3),(GSIZE,20+n)])
 check(True,'rapid changes never allocate in the audio callback')
 # Real bus helpers: mono capture, silent frozen tails, short and empty blocks.

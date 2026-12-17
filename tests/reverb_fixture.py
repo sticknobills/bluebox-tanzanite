@@ -12,15 +12,15 @@ def rsetup(image=patched):
   threshold=struct.unpack('<d',struct.pack('<Q',u.reg_read(UC_ARM_REG_D5)))[0]
   flags=3 if math.isnan(value) or math.isnan(threshold) else 2 if value>threshold else 6 if value==threshold else 8
   u.reg_write(UC_ARM_REG_D7,struct.unpack('<Q',struct.pack('<d',value))[0]);u.reg_write(UC_ARM_REG_FPSCR,(u.reg_read(UC_ARM_REG_FPSCR)&0xfffffff)|(flags<<28));u.reg_write(UC_ARM_REG_PC,(a+8)|1)
- for a in [0x8049e54,0x8049ee2]:u.hook_add(UC_HOOK_CODE,double_compare,begin=a,end=a)
- call(u,0x80404d4,0x8089ee8,0x24000000,0x240001e8)
- for a in [0x8053198,0x8055620,0x8058b1c,0x80596b0]:call(u,a)
+ for a in [0x8049fa4,0x804a032]:u.hook_add(UC_HOOK_CODE,double_compare,begin=a,end=a)
+ call(u,0x80404d4,0x808a890,0x24000000,0x240001ec)
+ for a in [0x8053370,0x8055788,0x8058e98,0x8059a2c]:call(u,a)
  heap=[0xc0010000];nodes=[]
  def alloc(u):
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x80412a4,alloc)
+ stub(u,0x80413f0,alloc)
  u.reg_write(UC_ARM_REG_R0,REV);u.reg_write(UC_ARM_REG_R1,48000);u.reg_write(UC_ARM_REG_R2,32);u.reg_write(UC_ARM_REG_R3,0)
- u.reg_write(UC_ARM_REG_SP,0x2407f000);u.reg_write(UC_ARM_REG_LR,RET|1);u.emu_start(0x8046e75,RET,count=50000000)
+ u.reg_write(UC_ARM_REG_SP,0x2407f000);u.reg_write(UC_ARM_REG_LR,RET|1);u.emu_start(0x8046fc5,RET,count=50000000)
  assert u.reg_read(UC_ARM_REG_PC)==RET
  w32(u,REV+0x18,QID);u.mem_write(REV+0x1e,struct.pack('<H',PORT));u.mem_write(REV+0x980,b'\0')
  w32(u,REV+8,NEXT);w32(u,NEXT,VT);w32(u,VT+12,NEXT_FN|1)

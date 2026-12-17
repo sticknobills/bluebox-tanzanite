@@ -10,7 +10,7 @@ _Static_assert(0x400+sizeof(struct gate_bank)<=0xb00,"gate below M4 UI state");
 struct ng_bus {uint32_t cap,n;float *l,*r;uint8_t silent,stereo;};
 struct ng_event {uint8_t type,pad[7];uint32_t target;uint16_t id,pad2;int32_t value;uint32_t pad3;};
 typedef unsigned (*ng_fn)(uint8_t *,void *);
-#define ng_native ((ng_fn)0x08043b91u)
+#define ng_native ((ng_fn)0x08043ce1u)
 static struct gate_bank *ng_bank(void) {
     backup_enable();PWR_CR1|=1u<<8;
     if(NG_BANK->magic!=NG_MAGIC) {
@@ -20,7 +20,7 @@ static struct gate_bank *ng_bank(void) {
     return NG_BANK;
 }
 void *gate_construct(uint8_t *obj,unsigned bands) {
-    void *result=((void *(*)(void *,unsigned))0x08042e61u)(obj,bands);
+    void *result=((void *(*)(void *,unsigned))0x08042fb1u)(obj,bands);
     struct gate_bank *b=ng_bank();b->meter_ctx=0;
     gd_audio_reset();
     for(unsigned i=0;i<12;i++)if(b->track[i].owner==obj)ng_reset(&b->track[i],obj);
@@ -31,10 +31,10 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
     /* The same native EQ class is also used on Main. Never gate that node. */
     if(ch>=12)return ng_native(obj,ctx);
     struct noise_gate *g=&ng_bank()->track[ch];if(g->owner!=obj)ng_reset(g,obj);
-    void *q=((void *(*)(void *,unsigned))0x080532d5u)(ctx,ch);
+    void *q=((void *(*)(void *,unsigned))0x080534adu)(ctx,ch);
     struct ng_event ev;
     unsigned received=0;
-    for(unsigned i=0;((int (*)(void *,unsigned,void *))0x0804e1b9u)(q,i,&ev);i++)
+    for(unsigned i=0;((int (*)(void *,unsigned,void *))0x0804e349u)(q,i,&ev);i++)
         if(ev.type==0x39 && ev.target==ch && ev.id==NG_ID){ng_event(g,ev.value);received++;}
     /* Outside Gate metering, Off keeps the original cheap exact bypass.
      * Native report wrappers retain the M7 mixer pointer, never an M4 pointer. */
@@ -44,8 +44,8 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
     float diag_left=0.f,diag_right=0.f;
     if(active || metering) {
         unsigned port=(*(unsigned (**)(void *))(*(uint32_t *)obj+0x54))(obj);
-        struct ng_bus *bus=((struct ng_bus *(*)(void *,unsigned))0x0805331du)(ctx,port);
-        unsigned n=((unsigned (*)(void *))0x0804cd41u)(bus);if(n>32)n=32;
+        struct ng_bus *bus=((struct ng_bus *(*)(void *,unsigned))0x080534f5u)(ctx,port);
+        unsigned n=((unsigned (*)(void *))0x0804ced1u)(bus);if(n>32)n=32;
         float left=0.f,right=0.f;
         if(!bus->silent && bus->n) {
             left=bus->l?ng_scan(bus->l,n):0.f;
@@ -69,7 +69,7 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
  * reaches the threshold, as on TRACK's bar. Capped just below 0 so the
  * native >=0 dB clip branch is never taken. */
 static float gate_meter_db(float peak) {
-    float db=((float (*)(float))0x08055c75u)(peak);
+    float db=((float (*)(float))0x08055dddu)(peak);
     float m=(db+96.f)*(60.f/84.f)-60.f;
     if(!(m>-60.f))m=-60.f;
     if(m>-.000001f)m=-.000001f;
@@ -85,14 +85,14 @@ void gate_meter_mono(void *report,unsigned ch,uint8_t *mix,float db) {
         float p=NG_BANK->input_peak[ch][0];if(NG_BANK->input_peak[ch][1]>p)p=NG_BANK->input_peak[ch][1];
         db=gate_meter_db(p);
     }
-    ((void (*)(void *,unsigned,float))0x0804bab1u)(report,ch,db);
+    ((void (*)(void *,unsigned,float))0x0804bc01u)(report,ch,db);
 }
 void gate_meter_stereo(void *report,unsigned ch,uint8_t *mix,float l,float r) {
     if(gate_meter_active(mix,ch)) {
         l=gate_meter_db(NG_BANK->input_peak[ch][0]);
         r=gate_meter_db(NG_BANK->input_peak[ch][1]);
     }
-    ((void (*)(void *,unsigned,float,float))0x0804bacdu)(report,ch,l,r);
+    ((void (*)(void *,unsigned,float,float))0x0804bc1du)(report,ch,l,r);
 }
 __attribute__((naked)) void gate_meter_mono_shim(void) {__asm volatile("mov r2,r8\nb gate_meter_mono");}
 __attribute__((naked)) void gate_meter_stereo_shim(void) {__asm volatile("mov r2,r8\nb gate_meter_stereo");}

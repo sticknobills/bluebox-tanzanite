@@ -12,7 +12,7 @@ void sg_allocate(void) {
     uint32_t limit=*(volatile uint32_t *)0x24000000u;
     if(cursor>=0xc0000000u && cursor<=limit && SG_ALLOC<=limit-cursor &&
        cursor<=0xc3400000u-SG_ALLOC) {
-        struct shoegaze *s=((void *(*)(unsigned))0x080412a5u)(SG_ALLOC);
+        struct shoegaze *s=((void *(*)(unsigned))0x080413f1u)(SG_ALLOC);
         sg_init(s);SL->state=s;
     }
 }
@@ -31,17 +31,17 @@ unsigned sg_reverb_process(uint8_t *obj,void *ctx) {
     }
     if(want!=SG_STYLE) {
         if(s)SL->active=0;
-        return ((process_fn)0x080489a1u)(obj,ctx);
+        return ((process_fn)0x08048af1u)(obj,ctx);
     }
     /* Custom style never reaches the stock preset table. Native params and
      * bypass still use the actual desktop setter; queue is inspected once
      * more, as in the established delayed-send bridge. It is not consumed. */
     for(unsigned i=0;fw_next_ev(q,i,&ev);i++)if(ev.type==0x39 && ev.id!=0x155 && !sg_id(ev.id))
-        ((void (*)(float,uint8_t *,unsigned))0x08044da5u)((float)ev.value,obj,ev.id);
+        ((void (*)(float,uint8_t *,unsigned))0x08044ef5u)((float)ev.value,obj,ev.id);
     if(!s) {
-        ((void (*)(float,uint8_t *,unsigned))0x08044da5u)(0.f,obj,0x155);
+        ((void (*)(float,uint8_t *,unsigned))0x08044ef5u)(0.f,obj,0x155);
         uint32_t msg[6]={0x39,0,*(uint32_t *)(obj+0x18),0x155,0,0};
-        ((void (*)(void *,void *))0x0804e1e9u)((uint8_t *)ctx+0x1529c,msg);
+        ((void (*)(void *,void *))0x0804e379u)((uint8_t *)ctx+0x1529c,msg);
         /* Do not replay the out-of-range style via the native event loop. */
         port_fn port=(*(port_fn **)obj)[0x54/4];
         void *bus=fw_bus(ctx,port(obj));unsigned n=fw_frames(bus);if(n>32u)n=32u;

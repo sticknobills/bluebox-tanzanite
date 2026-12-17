@@ -3,23 +3,23 @@
 typedef void (*vfn_rect)(void *,int *);
 typedef void (*populate_fn)(uint8_t *,short *);
 typedef void (*layout_fn)(uint8_t *);
-#define fw_populate ((populate_fn)0x0812abe1u)
-#define fw_layout ((layout_fn)0x0812b091u)
+#define fw_populate ((populate_fn)0x0812b319u)
+#define fw_layout ((layout_fn)0x0812b7c9u)
 #define P_COMPACT_OFF 0xc398
 #define P_SLOT 0xc3a4
 #define KNOB_W(p,i) ((uint8_t *)(p)+0xc3b0+(i)*0x3d0)
 #define TOG_W(p,i) ((uint8_t *)(p)+0x100b0+(i)*0x1d4)
 typedef int (*get_fn)(void *,unsigned);
-#define fw_get ((get_fn)0x08120235u)
-#define fw_clear ((void (*)(void *))0x081384d1u)
-#define fw_append ((void (*)(void *,unsigned,int))0x08138547u)
+#define fw_get ((get_fn)0x08120849u)
+#define fw_clear ((void (*)(void *))0x08138ba1u)
+#define fw_append ((void (*)(void *,unsigned,int))0x08138c17u)
 static int fx_mode(void *app) {int v=app?fw_get((uint8_t *)app+0xe48,G_MODE):0;return v>=0&&v<=5?v:0;}
 static int gran_mode(void *app) {return fx_mode(app)==1;}
 static int sg_selected(void *app) {return app && fw_get((uint8_t *)app+0xe58,0x155)==SG_STYLE;}
 /* Stock routine applies Beat and QUAD conditions first. Only the delay list
  * is filtered; all other FX panels retain the complete native list. */
 unsigned dly_parameters(void *app,short *slot,void *list) {
-    unsigned result=((unsigned (*)(void *,short *,void *))0x08121cf5u)(app,slot,list);
+    unsigned result=((unsigned (*)(void *,short *,void *))0x081222f5u)(app,slot,list);
     if(*slot==0x15 && sg_selected(app)) {
         static const uint16_t ids[]={SG_SAT,SG_SIZE,SG_DIFF,SG_MOD,SG_RATE,SG_HICUT,SG_LOCUT,0x15a};
         fw_clear(list);
@@ -30,7 +30,7 @@ unsigned dly_parameters(void *app,short *slot,void *list) {
         /* The native kind-5 list enumerates every saved setting. The seven
          * custom keys belong only to Shoegaze, not to the stock styles. */
         uint16_t ids[16],id;int values[16],value;unsigned count=0;
-        for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138505u)(list,i,&id,&value,0);i++) {
+        for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138bd5u)(list,i,&id,&value,0);i++) {
             if(id>=SG_SAT && id<=SG_LOCUT)continue;
             if(count<16){ids[count]=id;values[count++]=value;}
         }
@@ -49,7 +49,7 @@ unsigned dly_parameters(void *app,short *slot,void *list) {
         for(unsigned i=0;i<sizeof(ids)/sizeof(ids[0]);i++)fw_append(list,ids[i],fw_get((uint8_t *)app+0xe48,ids[i]));
     } else {
         uint16_t ids[13],id;int values[13],value;unsigned count=0;
-        for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138505u)(list,i,&id,&value,0);i++) {
+        for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138bd5u)(list,i,&id,&value,0);i++) {
             if((id>=G_MODE && id<=T_WILD) || id==T_LOCUT)continue; /* Lo C: Tape inserts it below */
             int mode=fx_mode(app);
             if(mode==2 && (id==0x4a || id==0x4b))continue;
@@ -77,7 +77,7 @@ static void move(uint8_t *w,int x,int y,int h) {
 }
 static void place(uint8_t *p,int slot) {
     if(p[P_COMPACT_OFF] || (uint16_t)(slot-0x14)>=2)return;
-    int mode=slot==0x14?fx_mode((void *)0x300173d0u):-1;
+    int mode=slot==0x14?fx_mode((void *)0x30017798u):-1;
     int gran=mode==1;
     int x0=*(int *)(p+4),y0=*(int *)(p+8);
     for(int w=0;w<13;w++) {
@@ -94,7 +94,7 @@ static void place(uint8_t *p,int slot) {
                 x=x0+(i<10?0:240);
                 y=y0+45-44*(i&1);
                 if(mode==2 && i>=10) {
-                    int quad=fw_get((uint8_t *)0x300173d0u+0xe78,0x18c)!=0;
+                    int quad=fw_get((uint8_t *)0x30017798u+0xe78,0x18c)!=0;
                     y=y0+((quad && i==10)?1:45);
                 }
             }
@@ -125,7 +125,7 @@ struct fx_ui {
 };
 #define UI ((struct fx_ui *)0x38800b00u)
 #define UI_MAGIC 0x4658553bu
-#define UI_NOW (*(volatile uint32_t *)0x3001eb3cu) /* native encoder/button millisecond clock */
+#define UI_NOW (*(volatile uint32_t *)0x3001ef04u) /* native encoder/button millisecond clock */
 _Static_assert(0xb00+sizeof(struct fx_ui)<=0xd00,"UI state below extended delay");
 static struct fx_ui *ui_state(void) {
     backup_enable();PWR_CR1|=1u<<8;
@@ -142,7 +142,7 @@ static int value_index(unsigned id) {
     switch(id){case G_POS:case T_DRIVE:case T_DUCK:case T_TONE:return 0;case G_SIZE:case T_SEGMENT:return 1;case G_DENSITY:return 2;case 0x4a:return 3;case G_JITTER:case T_RELEASE:return 4;case 0x33:return 5;case T_HICUT:return 6;case T_LOCUT:return 2;default:return -1;}
 }
 static void ui_register(uint8_t *p,int slot) {
-    struct fx_ui *u=ui_state();int mode=slot==0x14?fx_mode((void *)0x300173d0u):sg_selected((void *)0x300173d0u)?SG_STYLE:0;
+    struct fx_ui *u=ui_state();int mode=slot==0x14?fx_mode((void *)0x30017798u):sg_selected((void *)0x30017798u)?SG_STYLE:0;
     if(u->panel!=p || u->slot!=slot || u->mode!=mode) {
         u->panel=p;u->slot=slot;u->mode=mode;
         u->pitch_widget=0;u->pitch_fraction=0;
@@ -174,7 +174,7 @@ static void label_value(uint8_t *w) {
             if(id<=SG_MOD){*p++='.';*p++=(char)('0'+v%10u);*p++='%';}
             else {*p++='H';*p++='z';}
         }
-        *p=0;((void (*)(void *,const char *))0x0813fe4bu)(w+0xa0,text);return;
+        *p=0;((void (*)(void *,const char *))0x0814051bu)(w+0xa0,text);return;
     }
     if(id==0x4a){if(value< -12)value=-12;if(value>12)value=12;
         if(value<0){*p++='-';value=-value;}}
@@ -204,7 +204,7 @@ static void label_value(uint8_t *w) {
         if(id==0x4a){*p++=' ';*p++='s';*p++='t';}
     }
     *p=0;
-    ((void (*)(void *,const char *))0x0813fe4bu)(w+0xa0,text);
+    ((void (*)(void *,const char *))0x0814051bu)(w+0xa0,text);
 }
 static void value_touch(uint8_t *w) {
     int i=value_index(*(uint16_t *)(w+0x94));
@@ -256,8 +256,8 @@ unsigned dly_turn(uint8_t *w,int delta) {
         if(*widget!=w || *saved!=old ||
            (delta<0 && *fraction>0) || (delta>0 && *fraction<0))*fraction=0;
         *widget=w;
-        ((void (*)(void *,int,unsigned))0x0813b7e9u)(w+0x34,delta,UI_NOW);
-        unsigned acceleration=((unsigned (*)(void *))0x0813b805u)(w+0x34);
+        ((void (*)(void *,int,unsigned))0x0813beb9u)(w+0x34,delta,UI_NOW);
+        unsigned acceleration=((unsigned (*)(void *))0x0813bed5u)(w+0x34);
         if(acceleration<1)acceleration=1;
         if(acceleration>6)acceleration=6;
         if(density && acceleration>2)acceleration=2;
@@ -279,72 +279,72 @@ unsigned dly_turn(uint8_t *w,int delta) {
         *fraction=total-step*denominator;
         if((next==hi && total>0)||(next==lo && total<0))*fraction=0;
         if(next!=old) {
-            uint32_t ev[6]={0x6e,0x08148664u,slot,id,(uint32_t)next,0};
-            ((void (*)(void *,void *))0x0813a415u)(w,ev);
-            ((void (*)(void *,unsigned,int,unsigned))0x08127b85u)(w,id,next,1);
+            uint32_t ev[6]={0x6e,0x08148d20u,slot,id,(uint32_t)next,0};
+            ((void (*)(void *,void *))0x0813aae5u)(w,ev);
+            ((void (*)(void *,unsigned,int,unsigned))0x081282bdu)(w,id,next,1);
             result=1;
         }
         *saved=*(int *)(w+0x98);
-    } else result=((unsigned (*)(void *,int))0x08127d51u)(w,delta);
+    } else result=((unsigned (*)(void *,int))0x08128489u)(w,delta);
     if((slot==0x14 || (slot==0x15 && id>=SG_SAT && id<=SG_LOCUT)) && value_index(id)>=0 && !w[0x30]){value_touch(w);label_value(w);}
     return result;
 }
 /* Runs at the native FX update vtable entry. Native widget setup and redraw
  * still execute; only the requested value labels are temporarily overridden. */
 void dly_tick(uint8_t *p,void *flags) {
-    ((void (*)(void *,void *))0x0812afd9u)(p,flags);
+    ((void (*)(void *,void *))0x0812b711u)(p,flags);
     struct fx_ui *u=ui_state();
     unsigned slot=*(uint16_t *)(p+P_SLOT);
-    if(u->panel!=p || !(slot==0x14 || (slot==0x15 && sg_selected((void *)0x300173d0u))))return;
+    if(u->panel!=p || !(slot==0x14 || (slot==0x15 && sg_selected((void *)0x30017798u))))return;
     uint32_t now=UI_NOW;
     for(unsigned i=0;i<7;i++)if(u->value[i].active) {
         struct ui_value *v=&u->value[i];uint8_t *w=v->widget;
         int valid=w && *(uint16_t *)(w+0x32)==slot && value_index(*(uint16_t *)(w+0x94))==(int)i;
         if(!valid){v->active=0;continue;}
         if(now-v->last<3000u)label_value(w);
-        else {v->active=0;((void (*)(void *,unsigned))0x081278b1u)(w,1);}
+        else {v->active=0;((void (*)(void *,unsigned))0x08127fe9u)(w,1);}
     }
 }
 /* Native action 14/15 selects FX1 (slot20), 16/17 selects FX2 (slot21).
  * Both mixer/control variants share B action18; retain native FX2 routing. */
 void dly_choose_action(uint8_t *model,unsigned action,unsigned arg,unsigned extra) {
     if(action==18 && (model[0x739a]==14 || model[0x739a]==15))arg=0;
-    ((void (*)(void *,unsigned,unsigned,unsigned))0x08122509u)(model,action,arg,extra);
+    ((void (*)(void *,unsigned,unsigned,unsigned))0x08122b09u)(model,action,arg,extra);
 }
 /* Use the native selector list and selection emitter, including highlight and
  * scroll position. FX2 executes its original fill routine without modification. */
 void dly_selector_fill(uint8_t *p) {
     int delay=*(uint16_t *)(p+0xd99a)==20;
     /* The popup instance is reused: restore both headers when opening FX2. */
-    ((void (*)(void *,const char *))0x0813820du)(p+0xf50,delay?"FX1":"FX2");
-    ((void (*)(void *,const char *))0x0813820du)(p+0xff0,delay?"Delay":"Reverb");
+    ((void (*)(void *,const char *))0x081388ddu)(p+0xf50,delay?"FX1":"FX2");
+    ((void (*)(void *,const char *))0x081388ddu)(p+0xff0,delay?"Delay":"Reverb");
     if(*(uint16_t *)(p+0xd99a)!=20) {
-        ((void (*)(void *))0x08139aedu)(p);return;
+        ((void (*)(void *))0x0813a1bdu)(p);return;
     }
     void *list=p+0x1090;
-    ((void (*)(void *))0x0813c075u)(list);
+    ((void (*)(void *))0x0813c745u)(list);
     *(uint16_t *)(p+0xd998)=G_MODE;
-    const char *const *names=((const char *const *(*)(unsigned))0x08136065u)(G_MODE);
-    unsigned count=((unsigned (*)(unsigned))0x08136095u)(G_MODE);
+    const char *const *names=((const char *const *(*)(unsigned))0x0813673du)(G_MODE);
+    unsigned count=((unsigned (*)(unsigned))0x08136769u)(G_MODE);
     if(count>6)count=6;
     /* Rows use native ordinals; the popup event wrapper preserves saved mode ids. */
     for(unsigned i=0;i<count;i++) {
         unsigned id=i?i-1:5;
-        ((void (*)(void *,const char *,unsigned))0x0813c0abu)(list,names[id],i);
+        ((void (*)(void *,const char *,unsigned))0x0813c77bu)(list,names[id],i);
     }
-    int selected=fx_mode((void *)0x300173d0u);
+    int selected=fx_mode((void *)0x30017798u);
     selected=selected==5?0:selected+1;
-    ((void (*)(void *,unsigned))0x0813c203u)(list,(unsigned)selected);
-    ((void (*)(void *,unsigned))0x0813c2d1u)(list,(unsigned)selected);
+    ((void (*)(void *,unsigned))0x0813c8d3u)(list,(unsigned)selected);
+    ((void (*)(void *,unsigned))0x0813c9a1u)(list,(unsigned)selected);
 }
 unsigned dly_selector_event(uint8_t *p,uint32_t *ev) {
     if(*(uint16_t *)ev==0x150 && *(uint16_t *)(p+0xd99a)==20) {
         uint32_t mapped[6];for(unsigned i=0;i<6;i++)mapped[i]=ev[i];
         unsigned row=ev[3];if(row>=6)return 0;
         mapped[3]=row?row-1:5;
-        return ((unsigned (*)(void *,void *))0x08139aa9u)(p,mapped);
+        return ((unsigned (*)(void *,void *))0x0813a179u)(p,mapped);
     }
-    return ((unsigned (*)(void *,void *))0x08139aa9u)(p,ev);
+    return ((unsigned (*)(void *,void *))0x0813a179u)(p,ev);
 }
 unsigned dly_event(uint8_t *p,uint8_t *ev) {
     unsigned type=*(uint16_t *)ev;
@@ -352,7 +352,7 @@ unsigned dly_event(uint8_t *p,uint8_t *ev) {
     if(type==0x6e && *(uint16_t *)(p+P_SLOT)==21) {
         unsigned id=*(uint32_t *)(ev+12);
         if(id==0x155) {
-            ((void (*)(void *,void *))0x0813a415u)(p,ev);
+            ((void (*)(void *,void *))0x0813aae5u)(p,ev);
             short slot=21;dly_populate(p,&slot);return 0;
         }
         if(id>=SG_SAT && id<=SG_LOCUT)for(unsigned i=0;i<8;i++) {
@@ -363,9 +363,9 @@ unsigned dly_event(uint8_t *p,uint8_t *ev) {
     if(type==0x6e && *(uint16_t *)(p+P_SLOT)==20) {
         unsigned id=*(uint32_t *)(ev+12);
         if(id==G_MODE) {
-            int before=fx_mode((void *)0x300173d0u);
-            ((void (*)(void *,void *))0x0813a415u)(p,ev);
-            if(before!=fx_mode((void *)0x300173d0u)){short slot=20;dly_populate(p,&slot);}
+            int before=fx_mode((void *)0x30017798u);
+            ((void (*)(void *,void *))0x0813aae5u)(p,ev);
+            if(before!=fx_mode((void *)0x30017798u)){short slot=20;dly_populate(p,&slot);}
             return 0;
         }
         if(value_index(id)>=0)for(unsigned i=0;i<7;i++) {
@@ -373,17 +373,17 @@ unsigned dly_event(uint8_t *p,uint8_t *ev) {
             if(*(uint16_t *)(w+0x94)==id){value_touch(w);break;}
         }
     }
-    return ((unsigned (*)(void *,void *))0x0812b461u)(p,ev);
+    return ((unsigned (*)(void *,void *))0x0812bb99u)(p,ev);
 }
 
 /* Patch only the native Delay title setter; FX2's title path remains native.
  * Mode 5 (plain Delay) keeps the stock "Delay" title. */
 void dly_title(void *label,const char *stock) {
-    ((void (*)(void *,const char *))0x0813fe4bu)(label,
-        fx_mode((void *)0x300173d0u)==0?"Warp":fx_mode((void *)0x300173d0u)==1?"Granulr":fx_mode((void *)0x300173d0u)==2?"Tape":fx_mode((void *)0x300173d0u)==3?"Ducked":fx_mode((void *)0x300173d0u)==4?"RevDly":stock);
+    ((void (*)(void *,const char *))0x0814051bu)(label,
+        fx_mode((void *)0x30017798u)==0?"Warp":fx_mode((void *)0x30017798u)==1?"Granulr":fx_mode((void *)0x30017798u)==2?"Tape":fx_mode((void *)0x30017798u)==3?"Ducked":fx_mode((void *)0x30017798u)==4?"RevDly":stock);
 }
 void sg_title(void *label,const char *stock) {
-    ((void (*)(void *,const char *))0x0813fe4bu)(label,sg_selected((void *)0x300173d0u)?"Gazer":stock);
+    ((void (*)(void *,const char *))0x0814051bu)(label,sg_selected((void *)0x30017798u)?"Gazer":stock);
 }
 /* Native integer knob rendering divides by the number of discrete states,
  * so Density 4 yields (4-1)/4. Correct only its drawing fraction; the native
@@ -393,12 +393,12 @@ float dly_knob_fraction(uint8_t *w) {
         int n=*(int *)(w+0x98);if(n<1)n=1;if(n>4)n=4;
         return (float)(n-1)/3.0f;
     }
-    return ((float (*)(void *))0x08127309u)(w);
+    return ((float (*)(void *))0x08127a41u)(w);
 }
 /* Tools header has three pre-existing fields: storage at +174, empty
  * middle at +d4, official version at +34. Reuse the empty field. */
 #include "build_label.h"
 void dly_tools_version(void *label,const char *stock) {
-    ((void (*)(void *,const char *))0x0813820du)(label,stock);
-    ((void (*)(void *,const char *))0x0813820du)((uint8_t *)label+0xa0,BUILD_LABEL);
+    ((void (*)(void *,const char *))0x081388ddu)(label,stock);
+    ((void (*)(void *,const char *))0x081388ddu)((uint8_t *)label+0xa0,BUILD_LABEL);
 }

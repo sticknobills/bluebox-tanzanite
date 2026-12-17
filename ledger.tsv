@@ -1,155 +1,148 @@
 # Resource ledger. Fields (tab separated): kind, start, end, owner, evidence, note. See tools/ledger.py.
-flash	0x80b0000	0x80b0128	Cobalt v1.2.0	read: patch_manifest.json	M7 additional code
-flash	0x80b8000	0x80bbbcc	Cobalt v1.2.0	read: patch_manifest.json	M4 additional code (with the Pads view stream bar and flip word in cm4_cpu.c since 2026-11-29)
-flash	0x804c50e	0x804c512	Cobalt v1.2.0	read: patch_manifest.json	audio profiler exit call
-flash	0x8139786	0x8139788	Pads view (ours)	read: patch_manifest.json	clock label x 178 to 165 (header spacing, 2026-11-30)
-flash	0x8139790	0x8139792	Cobalt v1.2.0	read: patch_manifest.json	clock label width 140 to 128 pixels
+flash	0x80b0000	0x80b0128	Cobalt v1.2.0 (CPU meter) and CPU log (ours; test builds)	read: patch_manifest.json	M7 additional code; CPU log 2026-12-08 (survey brief B1) adds 368 bytes; timing fields (c5t, c8) 100 (test builds only); c12 section timers in n80-n100 (test builds) 108; CPU log only in CPULOG=1 test builds since 2026-12-11 (release 0x80b0128)
+flash	0x80b8000	0x80bbd4c	Cobalt v1.2.0 and CPU performance (ours)	read: patch_manifest.json	M4 additional code (with the Pads view stream bar and flip word in cm4_cpu.c since 2026-11-29; "has takes" filter, has_takes_m4.h, adds 340 bytes, c4 2026-12-09); test labels of 8 characters (c11-c14) add 4
+flash	0x804c672	0x804c676	Cobalt v1.2.0	read: patch_manifest.json	audio profiler exit call
+flash	0x8139e56	0x8139e58	Pads view (ours)	read: patch_manifest.json	clock label x 178 to 165 (header spacing, 2026-11-30)
+flash	0x8139e60	0x8139e62	Cobalt v1.2.0	read: patch_manifest.json	clock label width 140 to 128 pixels
 flash	0x80a0000	0x80a1610	Cobalt v1.2.0	read: patch_manifest.json	M7 compressor telemetry code
-flash	0x806a24c	0x806a250	Cobalt v1.2.0	read: patch_manifest.json	compressor process pointer
+flash	0x806abec	0x806abf0	Cobalt v1.2.0	read: patch_manifest.json	compressor process pointer
 flash	0x80d8000	0x80d839a	Cobalt v1.2.0	read: patch_manifest.json	M4 cue icon code
-flash	0x813408e	0x8134092	Cobalt v1.2.0	read: patch_manifest.json	settings redraw check call
-flash	0x814d240	0x814d244	Cobalt v1.2.0	read: patch_manifest.json	accent UI palette slot 4 (Tanzanite terracotta since 2026-12-04)
-flash	0x814d290	0x814d294	Tanzanite	read: patch_manifest.json	EQ curve palette slot 24 (stock magenta to terracotta, 2026-12-04)
-flash	0x814d2b0	0x814d2b4	Cobalt v1.2.0	read: patch_manifest.json	accent UI palette slot 32 (Tanzanite)
-flash	0x8135fec	0x8135ff0	Cobalt v1.2.0	read: patch_manifest.json	parameter definitions final call
-flash	0x8120848	0x812084c	Cobalt v1.2.0	read: patch_manifest.json	master defaults final add
-flash	0x814aea2	0x814aeaa	Cobalt v1.2.0	read: patch_manifest.json	master settings saturation row
+flash	0x81347c6	0x81347ca	Cobalt v1.2.0	read: patch_manifest.json	settings redraw check call
+flash	0x81366d2	0x81366d6	Cobalt v1.2.0	read: patch_manifest.json	parameter definitions final call
+flash	0x8120e5c	0x8120e60	Cobalt v1.2.0	read: patch_manifest.json	master defaults final add
+flash	0x814b57a	0x814b582	Cobalt v1.2.0	read: patch_manifest.json	master settings saturation row
 flash	0x80a8000	0x80ac550	Cobalt v1.2.0	read: patch_manifest.json	M7 granular and extended delay code
-flash	0x8050f1a	0x8050f1e	Cobalt v1.2.0	read: patch_manifest.json	delay graph constructor call
-flash	0x806b014	0x806b018	Cobalt v1.2.0	read: patch_manifest.json	delay process pointer
-flash	0x806a33c	0x806a340	Cobalt v1.2.0	read: patch_manifest.json	reverb send process pointer
-flash	0x8052c8c	0x8052c90	Cobalt v1.2.0	read: patch_manifest.json	FX1 native input gate capture
-flash	0x8052bbc	0x8052bc0	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052bbc
-flash	0x8052bdc	0x8052be0	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052bdc
-flash	0x8052cd0	0x8052cd4	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052cd0
-flash	0x8052d00	0x8052d04	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052d00
-flash	0x8052d4e	0x8052d52	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052d4e
-flash	0x8052d68	0x8052d6c	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052d68
-flash	0x8052e5e	0x8052e62	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052e5e
+flash	0x80510ca	0x80510ce	Cobalt v1.2.0	read: patch_manifest.json	delay graph constructor call
+flash	0x806b9b4	0x806b9b8	Cobalt v1.2.0	read: patch_manifest.json	delay process pointer
+flash	0x806acdc	0x806ace0	Cobalt v1.2.0	read: patch_manifest.json	reverb send process pointer
+flash	0x8052e60	0x8052e64	Cobalt v1.2.0	read: patch_manifest.json	FX1 native input gate capture
+flash	0x8052d90	0x8052d94	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052d90
+flash	0x8052db0	0x8052db4	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052db0
 flash	0x8052ea4	0x8052ea8	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052ea4
-flash	0x8052f34	0x8052f38	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052f34
-flash	0x8120872	0x81208d4	Cobalt v1.2.0	read: patch_manifest.json	delay native parameter list
-flash	0x812ac4a	0x812ac4e	Cobalt v1.2.0	read: patch_manifest.json	FX delay mode parameter list
-flash	0x812af10	0x812af12	Cobalt v1.2.0	read: patch_manifest.json	delay encoder paging 0x812af10
-flash	0x812af4e	0x812af50	Cobalt v1.2.0	read: patch_manifest.json	delay encoder paging 0x812af4e
-flash	0x812ae5e	0x812ae62	Cobalt v1.2.0	read: patch_manifest.json	FX compact panel 13 widgets
-flash	0x812b006	0x812b00a	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812b006
-flash	0x812b4d4	0x812b4d8	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812b4d4
-flash	0x812b51a	0x812b51e	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812b51a
-flash	0x8123a42	0x8123a46	Cobalt v1.2.0	read: patch_manifest.json	FX native B selector action
-flash	0x8139b74	0x8139b78	Cobalt v1.2.0	read: patch_manifest.json	FX shared selector list fill
-flash	0x814c62c	0x814c630	Cobalt v1.2.0	read: patch_manifest.json	FX1 selector row to saved mode
-flash	0x812b4aa	0x812b4ae	Cobalt v1.2.0	read: patch_manifest.json	FX encoder input
-flash	0x814b594	0x814b598	Cobalt v1.2.0	read: patch_manifest.json	FX timed value update
-flash	0x814b5c4	0x814b5c8	Cobalt v1.2.0	read: patch_manifest.json	FX mode change event handler
-flash	0x812b4c4	0x812b4c8	Cobalt v1.2.0	read: patch_manifest.json	FX layout wrapper
-flash	0x81238d2	0x81238d4	Cobalt v1.2.0	read: patch_manifest.json	FX1 A group-cycle dispatch
-flash	0x812ac38	0x812ac3c	Cobalt v1.2.0	read: patch_manifest.json	FX1 active effect title
-flash	0x812ac1c	0x812ac20	Cobalt v1.2.0	read: patch_manifest.json	FX2 Shoegaze title
-flash	0x812092c	0x8120930	Cobalt v1.2.0	read: patch_manifest.json	FX2 Shoegaze defaults
-flash	0x8128224	0x8128228	Cobalt v1.2.0	read: patch_manifest.json	Density drawing fraction
-flash	0x81314a0	0x81314a4	Cobalt v1.2.0	read: patch_manifest.json	Tools mod version label
-flash	0x813b86e	0x813b874	Cobalt v1.2.0	read: patch_manifest.json	shared encoder acceleration ceiling 2x
-flash	0x814d234	0x814d238	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 1
-flash	0x814d238	0x814d23c	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 2
-flash	0x814d23c	0x814d240	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 3
-flash	0x814d244	0x814d248	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 5
-flash	0x814d2ac	0x814d2b0	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 31
-flash	0x814d258	0x814d25c	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 10
-flash	0x814d29c	0x814d2a0	Cobalt v1.2.0	read: patch_manifest.json	theme palette slot 27
-flash	0x81010de	0x81010e2	Cobalt v1.2.0	read: patch_manifest.json	knob extended conversion CLUT 0x81010de
-flash	0x8101104	0x8101108	Cobalt v1.2.0	read: patch_manifest.json	knob extended conversion CLUT 0x8101104
-flash	0x8128128	0x812812c	Cobalt v1.2.0	read: patch_manifest.json	knob outline color 0x8128128
-flash	0x81281b6	0x81281ba	Cobalt v1.2.0	read: patch_manifest.json	knob outline color 0x81281b6
-flash	0x81282a6	0x81282aa	Cobalt v1.2.0	read: patch_manifest.json	knob pointer color
+flash	0x8052ed4	0x8052ed8	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052ed4
+flash	0x8052f22	0x8052f26	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052f22
+flash	0x8052f3c	0x8052f40	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8052f3c
+flash	0x8053032	0x8053036	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8053032
+flash	0x8053078	0x805307c	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8053078
+flash	0x8053108	0x805310c	Cobalt v1.2.0	read: patch_manifest.json	delay line read 0x8053108
+flash	0x8120e86	0x8120ee8	Cobalt v1.2.0	read: patch_manifest.json	delay native parameter list
+flash	0x812b382	0x812b386	Cobalt v1.2.0	read: patch_manifest.json	FX delay mode parameter list
+flash	0x812b648	0x812b64a	Cobalt v1.2.0	read: patch_manifest.json	delay encoder paging 0x812b648
+flash	0x812b686	0x812b688	Cobalt v1.2.0	read: patch_manifest.json	delay encoder paging 0x812b686
+flash	0x812b596	0x812b59a	Cobalt v1.2.0	read: patch_manifest.json	FX compact panel 13 widgets
+flash	0x812b73e	0x812b742	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812b73e
+flash	0x812bc0c	0x812bc10	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812bc0c
+flash	0x812bc52	0x812bc56	Cobalt v1.2.0	read: patch_manifest.json	FX populate 0x812bc52
+flash	0x812406e	0x8124072	Cobalt v1.2.0	read: patch_manifest.json	FX native B selector action
+flash	0x813a244	0x813a248	Cobalt v1.2.0	read: patch_manifest.json	FX shared selector list fill
+flash	0x814cd0c	0x814cd10	Cobalt v1.2.0	read: patch_manifest.json	FX1 selector row to saved mode
+flash	0x812bbe2	0x812bbe6	Cobalt v1.2.0	read: patch_manifest.json	FX encoder input
+flash	0x814bc6c	0x814bc70	Cobalt v1.2.0	read: patch_manifest.json	FX timed value update
+flash	0x814bc9c	0x814bca0	Cobalt v1.2.0	read: patch_manifest.json	FX mode change event handler
+flash	0x812bbfc	0x812bc00	Cobalt v1.2.0	read: patch_manifest.json	FX layout wrapper
+flash	0x8123efe	0x8123f00	Cobalt v1.2.0	read: patch_manifest.json	FX1 A group-cycle dispatch
+flash	0x812b370	0x812b374	Cobalt v1.2.0	read: patch_manifest.json	FX1 active effect title
+flash	0x812b354	0x812b358	Cobalt v1.2.0	read: patch_manifest.json	FX2 Shoegaze title
+flash	0x8120f40	0x8120f44	Cobalt v1.2.0	read: patch_manifest.json	FX2 Shoegaze defaults
+flash	0x812895c	0x8128960	Cobalt v1.2.0	read: patch_manifest.json	Density drawing fraction
+flash	0x8131bd8	0x8131bdc	Cobalt v1.2.0	read: patch_manifest.json	Tools mod version label
+flash	0x813bf3e	0x813bf44	Cobalt v1.2.0	read: patch_manifest.json	shared encoder acceleration ceiling 2x
+flash	0x81011c2	0x81011c6	Cobalt v1.2.0	read: patch_manifest.json	knob extended conversion CLUT 0x81011c2
+flash	0x81011e8	0x81011ec	Cobalt v1.2.0	read: patch_manifest.json	knob extended conversion CLUT 0x81011e8
+flash	0x8128860	0x8128864	Cobalt v1.2.0	read: patch_manifest.json	knob outline color 0x8128860
+flash	0x81288ee	0x81288f2	Cobalt v1.2.0	read: patch_manifest.json	knob outline color 0x81288ee
+flash	0x81289de	0x81289e2	Cobalt v1.2.0	read: patch_manifest.json	knob pointer color
 flash	0x80c0000	0x80c08f0	Cobalt v1.2.0	read: patch_manifest.json	M7 adaptive gate code
-flash	0x806a2b4	0x806a2b8	Cobalt v1.2.0	read: patch_manifest.json	channel EQ gate process pointer
-flash	0x804f8be	0x804f8c2	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804f8be
-flash	0x804f9c6	0x804f9ca	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804f9c6
-flash	0x804f9e0	0x804f9e4	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804f9e0
-flash	0x804304a	0x804304e	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x804304a
-flash	0x8050c96	0x8050c9a	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x8050c96
-flash	0x8051062	0x8051066	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x8051062
-flash	0x8133248	0x813324c	Cobalt v1.2.0	read: patch_manifest.json	TRACK Gate fine encoder
-flash	0x8127a08	0x8127a0c	Cobalt v1.2.0	read: patch_manifest.json	Gate knob Off formatting
-flash	0x8120534	0x8120538	Cobalt v1.2.0	read: patch_manifest.json	channel defaults append gate
-flash	0x81349dc	0x81349e0	Cobalt v1.2.0	read: patch_manifest.json	MIXER construct sixth Gate button
-flash	0x814b7d8	0x814b7dc	Cobalt v1.2.0	read: patch_manifest.json	MIXER ignore Main gate edits
-flash	0x814b7d4	0x814b7d8	Cobalt v1.2.0	read: patch_manifest.json	MIXER shared Gate edit commit
-flash	0x814bb6c	0x814bb70	Cobalt v1.2.0	read: patch_manifest.json	TRACK shared Gate edit commit
+flash	0x806ac54	0x806ac58	Cobalt v1.2.0	read: patch_manifest.json	channel EQ gate process pointer
+flash	0x804fa6e	0x804fa72	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804fa6e
+flash	0x804fb76	0x804fb7a	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804fb76
+flash	0x804fb90	0x804fb94	Cobalt v1.2.0	read: patch_manifest.json	Gate input meter 0x804fb90
+flash	0x804319a	0x804319e	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x804319a
+flash	0x8050e46	0x8050e4a	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x8050e46
+flash	0x8051212	0x8051216	Cobalt v1.2.0	read: patch_manifest.json	gate EQ owner constructor 0x8051212
+flash	0x8133980	0x8133984	Cobalt v1.2.0	read: patch_manifest.json	TRACK Gate fine encoder
+flash	0x8128140	0x8128144	Cobalt v1.2.0	read: patch_manifest.json	Gate knob Off formatting
+flash	0x8120b48	0x8120b4c	Cobalt v1.2.0	read: patch_manifest.json	channel defaults append gate
+flash	0x8135114	0x8135118	Cobalt v1.2.0	read: patch_manifest.json	MIXER construct sixth Gate button
+flash	0x814beb0	0x814beb4	Cobalt v1.2.0	read: patch_manifest.json	MIXER ignore Main gate edits
+flash	0x814beac	0x814beb0	Cobalt v1.2.0	read: patch_manifest.json	MIXER shared Gate edit commit
+flash	0x814c244	0x814c248	Cobalt v1.2.0	read: patch_manifest.json	TRACK shared Gate edit commit
 flash	0x80d0000	0x80d01f8	Cobalt v1.2.0	read: patch_manifest.json	M7 phones auto cue code
-flash	0x806aa00	0x806aa04	Cobalt v1.2.0	read: patch_manifest.json	output node phones auto process pointer
-flash	0x806af38	0x806af3c	Cobalt v1.2.0	read: patch_manifest.json	mixer node process pointer (Cobalt records the mixer; since 7b Pads view first)
-flash	0x81358dc	0x81358de	Cobalt v1.2.0	read: patch_manifest.json	Phones Src three choices
-flash	0x8135b28	0x8135b2c	Cobalt v1.2.0	read: patch_manifest.json	Phones Src CUE MAIN AUTO list
-flash	0x814b7f4	0x814b7f6	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends Gate selector
-flash	0x812e4c0	0x812e4c2	Cobalt v1.2.0	read: patch_manifest.json	MIXER seventh button range 0x812e4c0
-flash	0x812e4d0	0x812e4d2	Cobalt v1.2.0	read: patch_manifest.json	MIXER seventh button range 0x812e4d0
-flash	0x812e4d8	0x812e4dc	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends selection 0x812e4d8
-flash	0x812e6a4	0x812e6a8	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends selection 0x812e6a4
-flash	0x81331c0	0x81331c4	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x81331c0
-flash	0x81331dc	0x81331e0	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x81331dc
-flash	0x81331fe	0x8133202	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x81331fe
-flash	0x812e830	0x812e834	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate label 0x812e830
-flash	0x8134586	0x813458a	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate label 0x8134586
-flash	0x812e3e0	0x812e3e4	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812e3e0
-flash	0x812e77e	0x812e782	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812e77e
-flash	0x812e7ea	0x812e7ee	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812e7ea
-flash	0x812e84e	0x812e852	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812e84e
-flash	0x810aa28	0x810aa2c	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810aa28
-flash	0x810aa50	0x810aa54	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810aa50
-flash	0x810aa6c	0x810aa70	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810aa6c
-flash	0x810aece	0x810aed2	Cobalt v1.2.0	read: patch_manifest.json	playback PCM24 conversion 0x810aece
-flash	0x810af54	0x810af58	Cobalt v1.2.0	read: patch_manifest.json	playback PCM24 conversion 0x810af54
-flash	0x8108df4	0x8108e98	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst recording loop
-flash	0x8108c8c	0x8108cd4	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst mono playback loop
-flash	0x8108cd4	0x8108d44	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst stereo playback loop
-flash	0x80bc000	0x80bf50c	Cobalt v1.2.0	read: patch_manifest.json	M4 PC map code
-flash	0x810341a	0x8103420	Cobalt v1.2.0	read: patch_manifest.json	PC map MIDI program change capture
-flash	0x81269d8	0x81269dc	Cobalt v1.2.0	read: patch_manifest.json	PC map main-loop dispatch
-flash	0x8120aae	0x8120ab2	Cobalt v1.2.0	read: patch_manifest.json	PC map settings defaults
-flash	0x8120a56	0x8120a58	Cobalt v1.2.0	read: patch_manifest.json	PC map settings capacity 68 to 144
-flash	0x8134cce	0x8134cd2	Cobalt v1.2.0	read: patch_manifest.json	PC map name table size 0x8134cce
-flash	0x8134ce0	0x8134ce4	Cobalt v1.2.0	read: patch_manifest.json	PC map name table size 0x8134ce0
-flash	0x8134c06	0x8134c0a	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x08134c06
-flash	0x813600c	0x8136010	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813600c
-flash	0x813603a	0x813603e	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813603a
-flash	0x813606c	0x8136070	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813606c
-flash	0x813609a	0x813609e	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813609a
-flash	0x81360ca	0x81360ce	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x81360ca
-flash	0x81360fa	0x81360fe	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x81360fa
-flash	0x813613c	0x8136140	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813613c
-flash	0x8136180	0x8136186	Cobalt v1.2.0	read: patch_manifest.json	PC map name lookup end
-flash	0x813e822	0x813e826	Cobalt v1.2.0	read: patch_manifest.json	PC map rename follows name (through the Pads view guard since 3n)
-flash	0x813e5c0	0x813e5c4	Cobalt v1.2.0	read: patch_manifest.json	PC map delete clears slot (through the Pads view guard since 3n)
-flash	0x8125e2a	0x8125e2e	Cobalt v1.2.0	read: patch_manifest.json	PC map Load page after PC
-flash	0x8121e82	0x8121e86	Cobalt v1.2.0	read: patch_manifest.json	PC map Tools hides PC slots
-flash	0x81033e0	0x81033e6	Cobalt v1.2.0	read: patch_manifest.json	PC map MIDI realtime timestamp
-flash	0x8103378	0x810337c	Cobalt v1.2.0	read: patch_manifest.json	Scenes Bank Select capture
-flash	0x8103c3e	0x8103c42	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: USB converter passes channel messages
-flash	0x81033c0	0x81033c4	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: DIN thru input merger 0x81033c0
-flash	0x810343a	0x810343e	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: DIN thru input merger 0x810343a
-flash	0x812109e	0x81210a2	Cobalt v1.2.0	read: patch_manifest.json	Scenes project writer
-flash	0x8123902	0x8123906	Cobalt v1.2.0	read: patch_manifest.json	Scenes A button (scene page open / leave)
-flash	0x81239e0	0x81239e4	Cobalt v1.2.0	read: patch_manifest.json	B on Tools (MIDI row) opens the MIDI page, B there goes back
-flash	0x813dfba	0x813dfbe	Cobalt v1.2.0	read: patch_manifest.json	PROJ list marks the loaded project
-flash	0x813e8a2	0x813e8a6	Cobalt v1.2.0	read: patch_manifest.json	New project clears the scenes
-flash	0x8125cfc	0x8125d00	Cobalt v1.2.0	read: patch_manifest.json	First project (none on the card) clears the scenes
-flash	0x814ca40	0x814ca44	Cobalt v1.2.0	read: patch_manifest.json	Scene page Select button
-flash	0x813e4a8	0x813e4ac	Cobalt v1.2.0	read: patch_manifest.json	PROJ Save assigns the chosen Bank #
-flash	0x8137496	0x813749a	Cobalt v1.2.0	read: patch_manifest.json	Cue icons and Scenes feedback before Cobalt flip
-flash	0x81227f8	0x81227fc	Cobalt v1.2.0	read: patch_manifest.json	Scenes page cell on page 0x19
-flash	0x813d20a	0x813d20e	Cobalt v1.2.0	read: patch_manifest.json	Scenes edit page rows
-flash	0x8125e04	0x8125e08	Cobalt v1.2.0	read: patch_manifest.json	Scenes edit page edits
-flash	0x814ba3c	0x814ba40	Cobalt v1.2.0	read: patch_manifest.json	Tools MIDI row has no value
-flash	0x814cac4	0x814cac8	Cobalt v1.2.0	read: patch_manifest.json	Row list tap on the MIDI row opens the MIDI page
-flash	0x8121416	0x812141a	Cobalt v1.2.0	read: patch_manifest.json	Scenes project reader
+flash	0x806b3a0	0x806b3a4	Cobalt v1.2.0	read: patch_manifest.json	output node phones auto process pointer
+flash	0x806b8d8	0x806b8dc	Cobalt v1.2.0	read: patch_manifest.json	mixer node process pointer (Cobalt records the mixer; since 7b Pads view first)
+flash	0x8136006	0x813600a	Cobalt v1.2.0	read: patch_manifest.json	Phones Src three choices
+flash	0x8136240	0x8136244	Cobalt v1.2.0	read: patch_manifest.json	Phones Src CUE MAIN AUTO list
+flash	0x814becc	0x814bece	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends Gate selector
+flash	0x812ebf8	0x812ebfa	Cobalt v1.2.0	read: patch_manifest.json	MIXER seventh button range 0x812ebf8
+flash	0x812ec08	0x812ec0a	Cobalt v1.2.0	read: patch_manifest.json	MIXER seventh button range 0x812ec08
+flash	0x812ec10	0x812ec14	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends selection 0x812ec10
+flash	0x812eddc	0x812ede0	Cobalt v1.2.0	read: patch_manifest.json	MIXER sends selection 0x812eddc
+flash	0x81338f8	0x81338fc	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x81338f8
+flash	0x8133914	0x8133918	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x8133914
+flash	0x8133936	0x813393a	Cobalt v1.2.0	read: patch_manifest.json	Track Gate knob binding 0x8133936
+flash	0x812ef68	0x812ef6c	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate label 0x812ef68
+flash	0x8134cbe	0x8134cc2	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate label 0x8134cbe
+flash	0x812eb18	0x812eb1c	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812eb18
+flash	0x812eeb6	0x812eeba	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812eeb6
+flash	0x812ef22	0x812ef26	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812ef22
+flash	0x812ef86	0x812ef8a	Cobalt v1.2.0	read: patch_manifest.json	MIXER Gate fader 0x812ef86
+flash	0x810ad8e	0x810ad92	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810ad8e
+flash	0x810adb6	0x810adba	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810adb6
+flash	0x810add2	0x810add6	Cobalt v1.2.0	read: patch_manifest.json	record PCM24 conversion 0x810add2
+flash	0x810b24e	0x810b252	Cobalt v1.2.0	read: patch_manifest.json	playback PCM24 conversion 0x810b24e
+flash	0x810b2d4	0x810b2d8	Cobalt v1.2.0	read: patch_manifest.json	playback PCM24 conversion 0x810b2d4
+flash	0x8109178	0x810921c	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst recording loop
+flash	0x8109010	0x8109058	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst mono playback loop
+flash	0x8109058	0x81090c8	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst stereo playback loop
+flash	0x80c8000	0x80cda14	Cobalt v1.2.0 and Crossfader scenes (ours)	read: patch_manifest.json	M4 PC map, scenes and crossfader code; claim 0x80c8000-0x80d0000 (32 KB, 2026-12-10; its top 4 KB, 0x80cf000 on, hold the Pads view MIDI entry), moved from 0x80bc000-0x80c0000, now free
+flash	0x80cf000	0x80cf33c	Pads view (ours)	read: patch_manifest.json	M4 Pads view MIDI entry (pads_remote); inside the PC map and scenes claim
+flash	0x8124226	0x812422a	MIDI control (ours)	read: patch_manifest.json	TOOLS on the MIDI page goes back to Tools
+flash	0x812726a	0x812726e	MIDI control (ours)	read: patch_manifest.json	a source stock learns leaves the pads and the fader
+flash	0x8103502	0x8103508	Cobalt v1.2.0	read: patch_manifest.json	PC map MIDI program change capture
+flash	0x8127110	0x8127114	Cobalt v1.2.0	read: patch_manifest.json	PC map main-loop dispatch
+flash	0x81210aa	0x81210ae	Cobalt v1.2.0	read: patch_manifest.json	PC map settings defaults
+flash	0x8121052	0x8121054	Cobalt v1.2.0	read: patch_manifest.json	PC map settings capacity 68 to 144
+flash	0x8135402	0x8135406	Cobalt v1.2.0	read: patch_manifest.json	PC map name table size 0x8135402
+flash	0x8135414	0x8135418	Cobalt v1.2.0	read: patch_manifest.json	PC map name table size 0x8135414
+flash	0x813533e	0x8135342	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x08134c06
+flash	0x81366e8	0x81366ec	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x81366e8
+flash	0x8136712	0x8136716	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x8136712
+flash	0x8136744	0x8136748	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x8136744
+flash	0x813676e	0x8136772	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813676e
+flash	0x813679e	0x81367a2	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x813679e
+flash	0x81367ce	0x81367d2	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x81367ce
+flash	0x8136810	0x8136814	Cobalt v1.2.0	read: patch_manifest.json	PC map name table bound 0x8136810
+flash	0x8136850	0x8136856	Cobalt v1.2.0	read: patch_manifest.json	PC map name lookup end
+flash	0x813eef2	0x813eef6	Cobalt v1.2.0	read: patch_manifest.json	PC map rename follows name (through the Pads view guard since 3n)
+flash	0x813ec90	0x813ec94	Cobalt v1.2.0	read: patch_manifest.json	PC map delete clears slot (through the Pads view guard since 3n)
+flash	0x8126562	0x8126566	Cobalt v1.2.0	read: patch_manifest.json	PC map Load page after PC
+flash	0x8122482	0x8122486	Cobalt v1.2.0	read: patch_manifest.json	PC map Tools hides PC slots
+flash	0x81034c8	0x81034ce	Cobalt v1.2.0	read: patch_manifest.json	PC map MIDI realtime timestamp
+flash	0x8103460	0x8103464	Cobalt v1.2.0	read: patch_manifest.json	Scenes Bank Select capture
+flash	0x8103d26	0x8103d2a	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: USB converter passes channel messages
+flash	0x81034a8	0x81034ac	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: DIN thru input merger 0x81034a8
+flash	0x8103522	0x8103526	Cobalt v1.2.0	read: patch_manifest.json	MIDI out: DIN thru input merger 0x8103522
+flash	0x812169a	0x812169e	Cobalt v1.2.0	read: patch_manifest.json	Scenes project writer
+flash	0x8123f2e	0x8123f32	Cobalt v1.2.0	read: patch_manifest.json	Scenes A button (scene page open / leave)
+flash	0x812400c	0x8124010	Cobalt v1.2.0	read: patch_manifest.json	B on Tools (MIDI row) opens the MIDI page, B there goes back
+flash	0x813e68a	0x813e68e	Cobalt v1.2.0	read: patch_manifest.json	PROJ list marks the loaded project
+flash	0x813ef72	0x813ef76	Cobalt v1.2.0	read: patch_manifest.json	New project clears the scenes
+flash	0x8126434	0x8126438	Cobalt v1.2.0	read: patch_manifest.json	First project (none on the card) clears the scenes
+flash	0x814d120	0x814d124	Cobalt v1.2.0	read: patch_manifest.json	Scene page Select button
+flash	0x8137b66	0x8137b6a	Cobalt v1.2.0	read: patch_manifest.json	Cue icons and Scenes feedback before Cobalt flip
+flash	0x8122df8	0x8122dfc	Cobalt v1.2.0	read: patch_manifest.json	Scenes page cell on page 0x19
+flash	0x813d8da	0x813d8de	Cobalt v1.2.0	read: patch_manifest.json	Scenes edit page rows
+flash	0x812653c	0x8126540	Cobalt v1.2.0	read: patch_manifest.json	Scenes edit page edits
+flash	0x814c114	0x814c118	Cobalt v1.2.0	read: patch_manifest.json	Tools MIDI row has no value
+flash	0x814d1a4	0x814d1a8	Cobalt v1.2.0	read: patch_manifest.json	Row list tap on the MIDI row opens the MIDI page
+flash	0x8121a12	0x8121a16	Cobalt v1.2.0	read: patch_manifest.json	Scenes project reader
 sram	0x0	0xac	Cobalt delay (audio)	measured	granular state, GS
 sram	0xb0	0xe4	Cobalt delay (audio)	measured	tape low-cut state, XL_STATE
 sram	0x100	0x110	Cobalt Gazer (audio)	measured	Gazer link and pointer
 sram	0x120	0x17c	Cobalt delay (audio)	measured	stock ring clear state, RC
 sram	0x1c0	0x1e0	Cobalt gate UI (interface)	assumed: start read from src/gate_ux.h, end = next claim	gate UI state
 sram	0x1e0	0x1ec	Cobalt cue (interface)	measured	cue UI state
+sram	0x1ec	0x200	USB controller port log (ours; test builds)	read: src/usbh_log.h	counters in CPULOG=1 builds only: interrupts, refused sends, failed transfers, unplugs (2026-12-16)
 sram	0x200	0x3f0	Cobalt delay (audio)	measured	delay types state, XS (496 bytes)
 sram	0x400	0x648	Cobalt gate (audio)	measured	gate state
 sram	0x660	0x67c	Cobalt cue (both)	measured	cue state shared by both processors
@@ -176,33 +169,72 @@ id	0x1af	0x1b6	Cobalt Gazer	read: src/shoegaze_params.h	Gazer reverb parameters
 id	0x1b6	0x1b9	Cobalt master saturation	read: src/tape_params.h	tape mode, tone, output
 id	0x1b9	0x1ba	Cobalt delay modes	read: src/granular_params.h	tape low-cut
 id	0x1f0	0x1f3	Cobalt scenes	read: src/pc_m4.c	Bank #, Save Scene, Scene menu items
-flash	0x8090000	0x8093d88	Pads view (ours)	read: patch_manifest.json	M7 Pads view code (end kept in step by tools/pads_rebuild.sh)
-flash	0x8094000	0x809fda0	Pads view (ours)	read: patch_manifest.json	M4 Pads view code (end kept in step by tools/pads_rebuild.sh)
-flash	0x806b5b4	0x806b5b8	Pads view (ours)	read: patch_manifest.json	track player process pointer
-flash	0x80761a8	0x80761ac	Pads view (ours)	read: patch_manifest.json	stream cache read pointer
-flash	0x8134a98	0x8134a9c	Pads view (ours)	read: patch_manifest.json	Edit page constructor call
-flash	0x8123bb0	0x8123bb4	Pads view (ours)	read: patch_manifest.json	EDIT from another page call: Pads view first (2026-11-30)
-flash	0x81347aa	0x81347ae	Pads view (ours)	read: patch_manifest.json	Edit page select (page command 0xCE): Pads view after EDIT from another page
-flash	0x8123bbc	0x8123bc0	Pads view (ours)	read: patch_manifest.json	EDIT again on the Edit page call
-flash	0x81266d2	0x81266d6	Pads view (ours)	read: patch_manifest.json	UI node event call
+flash	0x8090000	0x8093ec4	Pads view (ours)	read: patch_manifest.json	M7 Pads view code (end kept in step by tools/pads_rebuild.sh)
+flash	0x8094000	0x809fdcc	Pads view (ours)	read: patch_manifest.json	M4 Pads view code (end kept in step by tools/pads_rebuild.sh); release layout since 2026-12-11 (CPU log only in CPULOG=1 test builds, which reach 0x809ffe4)
+flash	0x806bf5c	0x806bf60	Pads view (ours)	read: patch_manifest.json	track player process pointer
+flash	0x8076b50	0x8076b54	Pads view (ours)	read: patch_manifest.json	stream cache read pointer
+flash	0x81351d0	0x81351d4	Pads view (ours)	read: patch_manifest.json	Edit page constructor call
+flash	0x81241dc	0x81241e0	Pads view (ours)	read: patch_manifest.json	EDIT from another page call: Pads view first (2026-11-30)
+flash	0x8134ee2	0x8134ee6	Pads view (ours)	read: patch_manifest.json	Edit page select (page command 0xCE): Pads view after EDIT from another page
+flash	0x81241e8	0x81241ec	Pads view (ours)	read: patch_manifest.json	EDIT again on the Edit page call
+flash	0x8126e0a	0x8126e0e	Crossfader scenes and Pads view (ours)	read: patch_manifest.json	UI node event call: scene keys (A, B held), then Pads view's hook
 sram	0xe60	0xee0	Pads view (audio writes)	read: src/pads_shared.h	status, play positions, read gaps, track and pad states
-sram	0xee0	0xf00	Pads view (interface)	read: src/pads_shared.h	Pads page pointer
+sram	0xee0	0xf00	Pads view (interface)	read: src/pads_shared.h	Pads page pointer, stream bar; has-takes filter state (c4, in the former spare words)
 sram	0x180	0x1a0	Pads view (audio writes)	read: src/pads_shared.h	recording state and serial of each pad (phase 3)
 sram	0x1a0	0x1c0	Pads view (audio writes)	read: src/pads_shared.h	track input meters, the focus pad's recording position (phase 3)
 id	0x1d0	0x1df	Pads view	read: src/pads_shared.h	pad settings, play, command, start-count, record, focus, Load and Record, memory and Excl Group, Start, Length, fade and Sync messages on node 18, Waveform block request
-flash	0x8126582	0x8126586	Pads view (ours)	read: patch_manifest.json	UI pass watchdog check-in call
-flash	0x810bd06	0x810bd0a	Pads view (ours)	read: patch_manifest.json	card task project request call
-flash	0x813e85c	0x813e860	Pads view (ours)	read: patch_manifest.json	projects page new project call
-flash	0x8130f20	0x8130f24	Pads view (ours)	read: patch_manifest.json	Edit page layout call (REC target column)
-flash	0x814b950	0x814b954	Pads view (ours)	read: patch_manifest.json	Edit page timeline draw pointer (pad tags)
-flash	0x81266da	0x81266de	Pads view (ours)	read: patch_manifest.json	UI transport command call (REC -> Pads refused)
-flash	0x813ebfa	0x813ebfe	Pads view (ours)	read: patch_manifest.json	projects page File menu last item call (adds Pack, Clean)
-flash	0x814cb44	0x814cb48	Pads view (ours)	read: patch_manifest.json	projects page event pointer (Pack)
-flash	0x81263c8	0x81263cc	Pads view (ours)	read: patch_manifest.json	take delete file call (keeps a file a pad uses)
+flash	0x8126cba	0x8126cbe	Pads view (ours)	read: patch_manifest.json	UI pass watchdog check-in call
+flash	0x810c01e	0x810c022	Pads view (ours)	read: patch_manifest.json	card task project request call
+flash	0x813ef2c	0x813ef30	Pads view (ours)	read: patch_manifest.json	projects page new project call
+flash	0x8131658	0x813165c	Pads view (ours)	read: patch_manifest.json	Edit page layout call (REC target column)
+flash	0x814c028	0x814c02c	Pads view (ours)	read: patch_manifest.json	Edit page timeline draw pointer (pad tags)
+flash	0x8126e12	0x8126e16	Crossfader scenes and Pads view (ours)	read: patch_manifest.json	UI transport command call: scene keys, then Pads view's (REC -> Pads refused)
+flash	0x813f2ca	0x813f2ce	Pads view (ours)	read: patch_manifest.json	projects page File menu last item call (adds Pack, Clean)
+flash	0x814d224	0x814d228	Pads view (ours)	read: patch_manifest.json	projects page event pointer (Pack)
+flash	0x8126b00	0x8126b04	Pads view (ours)	read: patch_manifest.json	take delete file call (keeps a file a pad uses)
 sram	0xe8	0xf0	Pads view (audio writes)	read: src/pads_shared.h	transport position and bar length (phase 3)
 sram	0xf10	0xf20	Pads view (audio writes)	read: src/pads_shared.h	the Waveform screen pad's play position (phase 4)
 heap	0x0	0x21000	Pads view (interface)	read: src/pads_wave_m4.h PK_BYTES + PV_WAVE_SUMMARY	Waveform picture summary, 128 KB, taken at the first Waveform screen and kept; only while 2.5 MiB stay free (2026-11-30, option 1; about 150 KB with the read buffers in the page object)
-axi	0x2404b700	0x2404c700	Pads view (ours)	read: src/pads_m7.c ST, _Static_assert(sizeof(struct pv_state7) <= 0x1000)	audio-side state (3,192 bytes used on 5h); the 0x1000 allowance its assert enforces
-flash	0x80a4000	0x80a4f2c	Pads view (ours)	read: patch_manifest.json	M4 Pads view code, second block (7a; claim 0x80a4000-0x80a5080, used + 1 KB for fixes; empty in stock, 6x and bluebox-cobalt-scenes; 2026-12-03)
-flash	0x80a5080	0x80a52dc	Pads view (ours)	read: patch_manifest.json	M7 Pads view code, second block (7a; claim 0x80a5080-0x80a5630, used + 1 KB)
-flash	0x814c6ec	0x814c6f0	Pads view (ours)	read: patch_manifest.json	keyboard event pointer (7a)
+axi	0x2404b900	0x2404c900	Pads view (ours)	read: src/pads_m7.c ST, _Static_assert(sizeof(struct pv_state7) <= 0x1000)	audio-side state (3,192 bytes used on 5h); the 0x1000 allowance its assert enforces; moved up 0x200 on 1.5.5, whose stack starts at 0x2404b7b0
+flash	0x80a4000	0x80a4f80	Pads view (ours)	read: patch_manifest.json	M4 Pads view code, second block (7a; claim 0x80a4000-0x80a5080, used + 1 KB for fixes; empty in stock, 6x and bluebox-cobalt-scenes; 2026-12-03)
+flash	0x80a5080	0x80a5df8	Pads view (ours)	read: patch_manifest.json	M7 Pads view code, second block (7a; claim 0x80a5080-0x80a5630, used + 1 KB; extended to 0x80a5e30, +2 KB, for the pad player c8, 2026-12-09)
+flash	0x814cdcc	0x814cdd0	Pads view (ours)	read: patch_manifest.json	keyboard event pointer (7a)
+sram	0x648	0x660	CPU log (ours; test builds)	read: src/cpulog_shared.h, _Static_assert(sizeof(struct cpulog_rec) == 24)	one record a second, written by audio, read by the interface (survey brief B1, 2026-12-08)
+axi	0x2404c900	0x2404c940	CPU log (ours; test builds)	read: src/cm7_cpu.c struct cpulog_acc (48 bytes)	audio-side running sums for the current second (survey brief B1); moved up 0x200 on 1.5.5, whose stack starts at 0x2404b7b0
+flash	0x8125374	0x8125378	CPU performance (ours)	read: patch_manifest.json	control change CommitRecording call: has takes only on change
+flash	0x81254e8	0x81254ec	CPU performance (ours)	read: patch_manifest.json	control change CommitRecording call: has takes only on change
+flash	0x812559c	0x81255a0	CPU performance (ours)	read: patch_manifest.json	control change CommitRecording call: has takes only on change
+flash	0x8124f46	0x8124f4a	CPU performance (ours)	read: patch_manifest.json	CommitRecording SendHasTakes call: has takes only on change
+flash	0x8123b76	0x8123b7a	CPU performance (ours)	read: patch_manifest.json	PlaceTakes has takes send: recorded for the filter
+flash	0x812a8e4	0x812a8e8	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812a938	0x812a93c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812a98c	0x812a990	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812a9e2	0x812a9e6	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812b3c6	0x812b3ca	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812c96e	0x812c972	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812c984	0x812c988	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812ca68	0x812ca6c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x812e578	0x812e57c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81330a6	0x81330aa	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x813310c	0x8133110	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x8133158	0x813315c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81331a2	0x81331a6	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81331ee	0x81331f2	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x813323c	0x8133240	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x8133286	0x813328a	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81332d4	0x81332d8	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x8133324	0x8133328	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81333b4	0x81333b8	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x81333fe	0x8133402	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x8133452	0x8133456	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: MIDI-map info call
+flash	0x8124056	0x812405a	Crossfader scenes (ours)	read: patch_manifest.json	B on PROJ: the selected scene onto B on the scenes page
+flash	0x81241f4	0x81241f8	Crossfader scenes (ours)	read: patch_manifest.json	PROJ again on the project browser: the scenes page (2026-12-10)
+flash	0x812ca78	0x812ca7c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: column knob stays live
+flash	0x812e580	0x812e584	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: column knob stays live
+flash	0x812e818	0x812e81c	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: the outline in front of the column knob
+flash	0x812e7f2	0x812e7f6	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: the outline in front of the column knob
+flash	0x812e5b2	0x812e5b6	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: the outline in front of the column knob
+flash	0x8126522	0x8126526	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: touch on a mark, not MIDI learn
+flash	0x81265a0	0x81265a4	Crossfader scenes (ours)	read: patch_manifest.json	scene lock marks: long touch on a mark, not MIDI unassign
+flash	0x80da000	0x80da0c0	Tanzanite (ours)	read: patch_manifest.json	M4 USB controller port retry limiter code; claim 0x80da000-0x80db000
+flash	0x81057d8	0x81057dc	Tanzanite (ours)	read: patch_manifest.json	USB host interrupt: retry limiter before the stock handler

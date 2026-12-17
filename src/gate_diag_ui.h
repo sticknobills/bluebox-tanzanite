@@ -56,7 +56,7 @@ static void gd_db(struct gd_line *p,int v,unsigned off) {
     unsigned n=((unsigned)v+50u)/100u;gd_uint(p,n/10u);gd_char(p,'.');gd_uint(p,n%10u);
 }
 static int gd_model(int ch) {
-    return fw_get((uint8_t *)0x300173d0u+0xc08+(unsigned)ch*0x30,0x1ae);
+    return fw_get((uint8_t *)0x30017798u+0xc08+(unsigned)ch*0x30,0x1ae);
 }
 static void gd_values(struct gd_line *p,uint32_t k,int ch) {
     int valid=valid_buffer(k,0x3d0) || (k>=0x20000000u && k<=0x2001fc30u) ||

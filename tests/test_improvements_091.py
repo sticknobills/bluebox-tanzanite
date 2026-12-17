@@ -39,8 +39,8 @@ for n in range(650):
 check(old>0 and now==old,'Ducked return energy remains identical to v0.9.1')
 # Execute the actual native global beat-table initializer (not a guessed table),
 # native queue parsing, BPM-to-samples helper and new scheduler together.
-u,_,_=dsetup(double=True);call(u,0x8053198)
-beat_ticks=struct.unpack('<12q',u.mem_read(0x24008d00,96))
+u,_,_=dsetup(double=True);call(u,0x8053370)
+beat_ticks=struct.unpack('<12q',u.mem_read(0x24008d40,96))
 check(beat_ticks==(60,120,240,320,360,480,639,720,960,1280,1920,3840),'real stock clock initializer creates the twelve native beat divisions')
 for bpm,division,expected in [(120,8,24000),(120,5,12000),(90,8,32000),(180,8,16000),(60,0,3000)]:
  u.mem_write(0x24040018,struct.pack('<f',bpm))
@@ -59,7 +59,7 @@ check(u32(u,XS+412)==0 and u32(u,XS+24)==123,'BEAT off restores independent save
 # Seed valid captured audio, not NaNs: unwritten history is checked separately
 # by the cold-start/wrap and host sanitizer suites.
 for pitch in [-12,0,12]:
- u,_,_=dsetup(double=True);call(u,0x8053198)
+ u,_,_=dsetup(double=True);call(u,0x8053370)
  u.mem_write(0x24040018,struct.pack('<f',60.))
  dblock(u,ZERO,evs=INITIAL+[(MODE,4),(0x35,1),(0x34,11),(0x4a,pitch)])
  w32(u,GS+52,96000);ptr=u32(u,GS+8);u.mem_write(ptr,struct.pack('<f',.125)*192000)
@@ -69,7 +69,7 @@ for pitch in [-12,0,12]:
  cap=int((96000-128)/(1+(.5 if pitch==-12 else 2 if pitch==12 else 1)))&~1
  check(max(lens)==cap and cap*(1+(.5 if pitch==-12 else 2 if pitch==12 else 1))+128<=96000,'long Reverse division safely clamps to existing history at pitch '+str(pitch))
 # Cold longest allowed sync segment: instrument every capture read across wrap.
-u,_,_=dsetup(double=True);call(u,0x8053198)
+u,_,_=dsetup(double=True);call(u,0x8053370)
 u.mem_write(0x24040018,struct.pack('<f',60.));ptr=u32(u,GS+8);written=set();energy=0.
 def history(u,access,address,size,value,_):
  if access==UC_MEM_WRITE:written.update(range(address,address+size,4))
@@ -90,16 +90,16 @@ for mode in [1,2,3,4]:
  check(u32(u,DS+56)==0 and f32(u,XS+80)==0 and f32(u,XS+88)==0 and u32(u,GS+52)==0,'switch to Default retires custom wet/capture state from mode '+str(mode))
 # Full compact lists preserve native switches, removing Tape pitch and custom
 # controls in Default. Reverse switches first knob between beat and free ms.
-MODEL=0x300173d0;SET=MODEL+0xe48;SLOT=0x24008000;LIST=0x24050000
+MODEL=0x30017798;SET=MODEL+0xe48;SLOT=0x24008000;LIST=0x24050000
 u=machine();heap=[0xc0010000]
 def alloc(u):
  a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
-stub(u,0x8103128,alloc);call(u,0x8134cb8,0);u.mem_write(SLOT,b'\4');call(u,0x81202b8,SET,SLOT)
-check(call(u,0x8120234,SET,MODE)==5,'new/default parameter sets choose plain Delay, keeping saved enhanced mode zero distinct')
+stub(u,0x8103210,alloc);call(u,0x81353ec,0);u.mem_write(SLOT,b'\4');call(u,0x81208cc,SET,SLOT)
+check(call(u,0x8120848,SET,MODE)==5,'new/default parameter sets choose plain Delay, keeping saved enhanced mode zero distinct')
 w32(u,SET,0x24009000);w32(u,0x24009000,0x80dfe21);stub(u,0x80dfe20,lambda u:u.reg_write(UC_ARM_REG_R0,4))
 w32(u,MODEL+0xe78+4,0x24052000);u.mem_write(MODEL+0xe78+10,struct.pack('<HH',1,68));u.mem_write(0x24052000,struct.pack('<H2xi',0x18c,1));u.mem_write(SLOT,struct.pack('<H',20))
 for beat in [0,1]:
- call(u,0x8120264,SET,MODE,4);call(u,0x8120264,SET,0x35,beat)
+ call(u,0x8120878,SET,MODE,4);call(u,0x8120878,SET,0x35,beat)
  call(u,M['symbols']['4']['dly_parameters'],MODEL,SLOT,LIST)
  ids=[struct.unpack('<H',u.mem_read(LIST+4+i*12,2))[0] for i in range(u32(u,LIST))]
  check(ids==[0x34 if beat else 0x1aa,0x39,0x1ab,0x4a,0x3d,0x35],'Reverse compact control list includes conditional native beat selector and BEAT switch '+str(beat))

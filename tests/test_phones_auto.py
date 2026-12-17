@@ -4,7 +4,7 @@ wrapper; only the native output and mixer node bodies are stubbed to record
 the Main-copy flag. Static checks cover the patched pointers and the list."""
 from firmware_harness import *
 import firmware_harness as H
-CS=M['symbols']['cue7'];OUT=0xc0000000;NATIVE=0x804e21c;STATE=0x38800660
+CS=M['symbols']['cue7'];OUT=0xc0000000;NATIVE=0x804e3ac;STATE=0x38800660
 CH=12;Q=CTX+CH*0x604+4;FLAG=OUT+0x88;MIX=0xc0010000;CUEBUS=CTX+0x150e4+15*20
 STRIP=lambda i:MIX+0x20+i*0x130
 
@@ -12,9 +12,9 @@ def u8(u,a):return u.mem_read(a,1)[0]
 def setup():
  u=machine(patched);seen=[]
  def native(u):seen.append(u8(u,FLAG));u.reg_write(UC_ARM_REG_R0,1)
- stub(u,NATIVE,native);stub(u,0x804fbac,lambda u:u.reg_write(UC_ARM_REG_R0,0))
+ stub(u,NATIVE,native);stub(u,0x804fd5c,lambda u:u.reg_write(UC_ARM_REG_R0,0))
  w32(u,OUT+0x18,CH)
- u.mem_write(MIX,bytes(0xe80));call(u,0x804f674,MIX)   # stock mixer init
+ u.mem_write(MIX,bytes(0xe80));call(u,0x804f824,MIX)   # stock mixer init
  w32(u,MIX+0xe68,12)
  call(u,CS['cue_mixer_process'],MIX,CTX)              # wrapper records it
  return u,seen
@@ -23,7 +23,7 @@ def cue(u,i,level,on=1,pre=True):
  if level is None:level=-200.
  send=STRIP(i)+(0xa0 if pre else 0xb8)
  u.reg_write(UC_ARM_REG_S0,struct.unpack('<I',struct.pack('<f',level))[0])
- call(u,0x805211c,send);call(u,0x805216c,send,on)     # stock level, on/off
+ call(u,0x80522f0,send);call(u,0x8052340,send,on)     # stock level, on/off
 def inputs(u,i,on):u.mem_write(STRIP(i)+6,bytes([on]))
 def block(u,src=None,flag=None):
  evs=[] if src is None else [(0x178,src)]
@@ -36,13 +36,13 @@ def masks(u):return struct.unpack('<II',u.mem_read(STATE+16,8))
 
 # Static patch layout.
 m=machine(patched)
-check(u32(m,0x806aa00)==CS['cue_out_process']|1,'output node vtable calls the AUTO wrapper')
-check(u32(m,0x806af38)==CS['cue_mixer_process']|1,'mixer node vtable calls the recording wrapper')
-check(struct.unpack('<II',stock[0x806aa00-0x8040000:][:4]+stock[0x806af38-0x8040000:][:4])==(NATIVE|1,0x804fbad),'stock slots were the native output and mixer nodes')
+check(u32(m,0x806b3a0)==CS['cue_out_process']|1,'output node vtable calls the AUTO wrapper')
+check(u32(m,0x806b8d8)==CS['cue_mixer_process']|1,'mixer node vtable calls the recording wrapper')
+check(struct.unpack('<II',stock[0x806b3a0-0x8040000:][:4]+stock[0x806b8d8-0x8040000:][:4])==(NATIVE|1,0x804fd5d),'stock slots were the native output and mixer nodes')
 names=[bytes(m.mem_read(u32(m,CS['cue_phones_names']+4*i),5)).split(b'\0')[0] for i in range(3)]
 check(names==[b'CUE',b'MAIN',b'AUTO'],'Phones Src list reads CUE, MAIN, AUTO')
-check(u32(m,0x8135b28)==CS['cue_phones_names'],'Phones Src registration uses the new list')
-check(bytes(m.mem_read(0x81358dc,2))==bytes.fromhex('0323'),'Phones Src registers three choices')
+check(u32(m,0x8136240)==CS['cue_phones_names'],'Phones Src registration uses the new list')
+check(bytes(m.mem_read(0x8136006,2))==bytes.fromhex('0323'),'Phones Src registers three choices')
 
 # CUE and MAIN are untouched: the wrapper never writes the native flag.
 u,seen=setup();cue(u,0,0.)

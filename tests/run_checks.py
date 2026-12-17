@@ -8,7 +8,6 @@ root=pathlib.Path(__file__).resolve().parents[1]
 stock=str(pathlib.Path(sys.argv[1]).resolve())
 commands={p.name:[sys.executable,str(p),stock] for p in sorted((root/'tests').glob('test_*.py'))}
 commands['test_web_logic.cjs']=['node',str(root/'tests/test_web_logic.cjs'),stock]
-commands['test_theme_preview.cjs']=['node',str(root/'tests/test_theme_preview.cjs')]
 if '--browser' in sys.argv[2:]:commands['test_browser.cjs']=['node',str(root/'tests/test_browser.cjs'),stock]
 env=os.environ.copy()
 failed=[]

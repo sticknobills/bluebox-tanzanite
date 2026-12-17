@@ -1,5 +1,5 @@
 # Checks that need no firmware, then publishes the patcher page.
-# The full emulator suite needs the proprietary 1.5.2 image, so it runs
+# The full emulator suite needs the proprietary 1.5.5 image, so it runs
 # locally: python3 tests/run_checks.py /path/to/BLUEBOX.BIN
 name: Check and deploy patcher
 
@@ -45,22 +45,8 @@ jobs:
       - name: Pages copy matches the patcher page
         run: cmp docs/index.html patch_bluebox.html
 
-      - name: Theme presets load in the patcher
-        run: |
-          python - <<'EOF'
-          import importlib.util, json, pathlib
-          spec = importlib.util.spec_from_file_location('p', 'patch_bluebox.py')
-          p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
-          presets = p.MANIFEST['theme']['presets']
-          for f in sorted(pathlib.Path('themes').glob('*.json')):
-              data = json.loads(f.read_text())
-              assert set(data) == {'schema', 'colors'} and data['schema'] == 1, f
-              assert p.theme_values(data['colors']) in presets.values(), f
-          print(len(presets), 'presets OK')
-          EOF
-
-      - name: Patcher page preview tests
-        run: node tests/test_theme_preview.cjs
+      - name: Patcher page checks (no firmware needed)
+        run: node tests/test_web_logic.cjs
 
       - name: DSP host tests (ASan/UBSan)
         run: |

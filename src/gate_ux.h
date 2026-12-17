@@ -11,7 +11,7 @@ static void gate_ux_reset(void) {
 }
 /* Turn-speed acceleration for the threshold (TRACK and MIXER share this
  * wrapper). Speed is raw encoder units per millisecond, the same measure the
- * native history getter 0x0813B804 uses (it returns 1 below 2 units/ms, now
+ * native history getter 0x0813BED4 uses (it returns 1 below 2 units/ms, now
  * capped at 2x). Below 2 units/ms the existing fine travel is kept exactly
  * (0.1 dB, half that below -48 dB). Faster turns multiply the step before the
  * native knob applies its own 1..2x. A pause over 250 ms or a direction
@@ -35,7 +35,7 @@ static int gate_accel(int delta) {
 }
 unsigned gate_turn(uint8_t *w,int delta) {
     if(*(uint16_t *)(w+0x94)!=NG_ID4)
-        return ((unsigned (*)(void *,int))0x08127d51u)(w,delta);
+        return ((unsigned (*)(void *,int))0x08128489u)(w,delta);
     unsigned ch=*(uint16_t *)(w+0x32);
     if(ch>=12 || w[0x30] || w[0x2d4])return 0;
     (void)gd_ui();
@@ -47,7 +47,7 @@ unsigned gate_turn(uint8_t *w,int delta) {
         s->fraction=0;s->saved=value;return 0;
     }
     if(value<=-96000 && *(int *)(w+0x84)<10) {
-        ((void (*)(void *,int))0x0813b295u)(w+0x78,10);
+        ((void (*)(void *,int))0x0813b965u)(w+0x78,10);
         *(int *)(w+0x90)=10;
     }
     /* Discard an old partial turn after an external edit or direction change.
@@ -67,7 +67,7 @@ unsigned gate_turn(uint8_t *w,int delta) {
     }
     s->saved=value;
     unsigned result=0;
-    if(step)result=((unsigned (*)(void *,int))0x08127d51u)(w,step);
+    if(step)result=((unsigned (*)(void *,int))0x08128489u)(w,step);
     s->saved=*(int *)(w+0x98);
     if((s->saved<=-96000 && delta<0)||(s->saved>=-12000 && delta>0))s->fraction=0;
     return result;

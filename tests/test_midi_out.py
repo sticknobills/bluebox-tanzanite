@@ -1,6 +1,6 @@
 """USB MIDI out probe (m1) under Unicorn (../../EXPLORATION.md).
-Runs the stock MIDI-out flush (0x08103dc8: USB-out ring -> TX slot), the
-patched converter, and the stock USB-host MIDI SOF handler (0x0810596c) up to
+Runs the stock MIDI-out flush (0x08103eb0: USB-out ring -> TX slot), the
+patched converter, and the stock USB-host MIDI SOF handler (0x08105cf0) up to
 Transmit, with the probe driven through pc_main. No USB hardware: the class
 pData/endpoint are set by hand and the RTOS message post is stubbed.
 """
@@ -8,17 +8,17 @@ from firmware_harness import *
 import firmware_harness as H
 
 PC=M['symbols']['pcm4']
-PORT=0x30002c50;RING=PORT+0x5070;RING_R=PORT+0x5570;RING_W=PORT+0x5574
+PORT=0x30002c58;RING=PORT+0x5070;RING_R=PORT+0x5570;RING_W=PORT+0x5574
 SLOT=PORT+0x6180;SLOT_R=PORT+0x6d88;SLOT_W=PORT+0x6d8c
-CLASS_DATA=0x300000b4;HANDLE=0x3000a854;PHOST=0x30009fe8
-SESSION=0x300173d0;NOW=0x3001eb3c;LOADNAME=0x3001734c;LOADBUF=0x24012000
+CLASS_DATA=0x300000bc;HANDLE=0x3000a8f0;PHOST=0x3000a084
+SESSION=0x30017798;NOW=0x3001ef04;LOADNAME=0x30017704;LOADBUF=0x24012000
 
 def push(u,msgs,cable=0):
  w=u32(u,RING_W)
  for i,m in enumerate(msgs):u.mem_write(RING+((w+i)&0xff)*5,bytes(m[:3]+[0]*(3-len(m)))+bytes([cable,len(m)]))
  w32(u,RING_W,w+len(msgs))
 def flush(u):
- call(u,0x8103dc8,PORT)
+ call(u,0x8103eb0,PORT)
  w=u32(u,SLOT_W)
  if w==0:return b''
  s=(w-1)&3;n=struct.unpack('<H',u.mem_read(SLOT+s*0x302+0x300,2))[0]
@@ -36,8 +36,8 @@ for image,want,label in ((stock,want_stock,'stock'),(patched,want_patched,'patch
 u=machine(patched);push(u,[[0xbe,1,64],[0xf8]],cable=2);got=packets(flush(u))
 check(got==[(0x2b,0xbe,1,64),(0x2f,0xf8,0,0)],'patched converter: MidiMsg byte 3 = USB cable (cable 2: 2b/2f)')
 check(len(M['patches'])==len({p['offset'] for p in M['patches']}),'patch offsets unique')
-p=[x for x in M['patches'] if x['address']==0x08103c3e]
-check(len(p)==1,'one patch at the converter type check 0x08103c3e')
+p=[x for x in M['patches'] if x['address']==0x08103d26]
+check(len(p)==1,'one patch at the converter type check 0x08103d26')
 
 u=machine(patched);push(u,[[0xf0,0,0x20],[0x29,2,0xe],[0x10,1,0xf7]],cable=0x82)
 w=u32(u,RING_W);u.mem_write(RING+((w-1)&0xff)*5+3,bytes([0xb2]))  # last packet: CIN 7
@@ -46,32 +46,32 @@ check(packets(flush(u))==[(0x24,0xf0,0,0x20),(0x24,0x29,2,0xe),(0x27,0x10,1,0xf7
 # 2. m2 through pc_main: a real MIDI map in the session, values in the stock
 #    tag tables, ranges from the stock parameter definitions; USB transfers
 #    are completed by hand after the stock SOF handler hands them to Transmit.
-MAP=0x3001d2c8;ITEMS=0xc0300000;DEFS=0x3001eb30;VIDPID=0x3000a316
+MAP=0x3001d690;ITEMS=0xc0300000;DEFS=0x3001eef8;VIDPID=0x3000a316
 def table_init(u,addr,kind):
- u.mem_write(0x24010000,bytes([kind]));call(u,0x81202b8,addr,0x24010000);w32(u,addr,0x814ae3c)
+ u.mem_write(0x24010000,bytes([kind]));call(u,0x81208cc,addr,0x24010000);w32(u,addr,0x814b514)
 def taddr(cell):return SESSION+(0xc08+cell*0x30 if cell<12 else 0xe78+(cell-0x0c)*0x10 if cell<=0x12 else 0xe48+(cell-0x14)*0x10)
 def m2_machine():
  u=machine();heap=[0xc0100000]
  def alloc(u):
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x8103128,alloc)
- u.mem_write(0x30000000,bytes(u.mem_read(0x0814d230,0xec)))  # M4 .data (startup copy)
- call(u,0x8134cb8,0)
+ stub(u,0x8103210,alloc)
+ u.mem_write(0x30000000,bytes(u.mem_read(0x0814d910,0xf4)))  # M4 .data (startup copy)
+ call(u,0x81353ec,0)
  for c in range(12):table_init(u,taddr(c),1)
  table_init(u,taddr(0x0c),2)
  for c in range(0x0d,0x13):table_init(u,taddr(c),3)
  table_init(u,taddr(0x14),4);table_init(u,taddr(0x15),5);table_init(u,taddr(0x16),8)
  stub(u,0x8100730,lambda u:None)
- stub(u,0x811b78a,lambda u:None)  # RTOS message post from Transmit
+ stub(u,0x811bd8e,lambda u:None)  # RTOS message post from Transmit
  w32(u,LOADNAME,LOADBUF);u.mem_write(LOADBUF,b'\0')
- w32(u,PHOST+0x540,0x30000098)
+ w32(u,PHOST+0x540,0x300000a0)
  return u
 u=m2_machine()
-check(u32(u,0x30000098)==0x08145d38 and u32(u,0x300000b4)==0,'USBH MIDI class in RAM at 0x30000098 ("MIDI"), no device: pData 0')
+check(u32(u,0x300000a0)==0x081463e4 and u32(u,0x300000bc)==0,'USBH MIDI class in RAM at 0x300000a0 ("MIDI"), no device: pData 0')
 TOAST=u32(u,0x38800fd4)+0x20+640*4+16*640*4+64*8+64*2+8*4
-SETTINGS=SESSION+0x737c;call(u,0x8120a52,SETTINGS)
-check(call(u,0x8120234,SETTINGS,0x293)==1,'Map CC Sync defaults to USB')
-def tset(cell,id,v):call(u,0x8120264,taddr(cell),id,v&0xffffffff)
+SETTINGS=SESSION+0x737c;call(u,0x812104e,SETTINGS)
+check(call(u,0x8120848,SETTINGS,0x294)==1,'Map CC Sync defaults to USB')
+def tset(cell,id,v):call(u,0x8120878,taddr(cell),id,v&0xffffffff)
 def defrange(id):
  d=bytes(u.mem_read(u32(u,DEFS)+id*28,28));t=d[2]
  lo=struct.unpack('<i',d[16:20])[0];hi=struct.unpack('<i',d[12:16])[0]-1 if t in(5,6) else struct.unpack('<i',d[20:24])[0]
@@ -84,9 +84,9 @@ def main(dt=20):
  clock[0]+=dt;w32(u,NOW,clock[0]);call(u,PC['pc_main'],0x30000180)
 def usb():
  """TIM4 flush + SOF handler (stock) + transfer complete; returns packets sent."""
- call(u,0x8103dc8,PORT)
+ call(u,0x8103eb0,PORT)
  if u32(u,SLOT_W)==u32(u,SLOT_R):return []
- call(u,0x810596c,PHOST)
+ call(u,0x8105cf0,PHOST)
  buf=u32(u,HANDLE+0xc);n=struct.unpack('<H',u.mem_read(HANDLE+0x14,2))[0]
  out=packets(bytes(u.mem_read(buf,n)));u.mem_write(HANDLE+0x18,b'\x00');sent.extend(out);return out
 def run(passes=40,dt=20):
@@ -138,7 +138,7 @@ check(all(p[3]==round((c*(lvl_hi-lvl_lo)//11)*127/(lvl_hi-lvl_lo)) for p,c in zi
 
 # stuck transfer: no completion for 1 s -> toast, dump abandoned
 setmap(big);detach();main();attach()
-for _ in range(45):main(50);call(u,0x8103dc8,PORT);call(u,0x810596c,PHOST)  # never completes
+for _ in range(45):main(50);call(u,0x8103eb0,PORT);call(u,0x8105cf0,PHOST)  # never completes
 check(u32(u,TOAST)==(8<<8|3),'100-CC dump whose first transfer never completes: toast MAP CC SYNC: USB OUT STUCK after 1 s')
 w32(u,TOAST,0)
 u.mem_write(HANDLE+0x18,b'\x00');setmap(MAPPED)
@@ -154,15 +154,15 @@ check(sent==[] and u32(u,TOAST)==0,'device without OUT endpoint: nothing sent, n
 setmap([]);detach();main();attach();got=run(40)
 check(got==[] and u32(u,TOAST)==0,'empty map: nothing sent, no band')
 
-# 3. m3: DIN Out thru (mo_next replaces the stock input merger 0x08103c62 at
+# 3. m3: DIN Out thru (mo_next replaces the stock input merger 0x08103d4a at
 #    both TIM4 poll calls) and DIN Sync (the feedback dump on the two serial
-#    outputs, sent by the stock flush through the UART send 0x08104158, stubbed).
+#    outputs, sent by the stock flush through the UART send 0x08104240, stubbed).
 def bl_target(image,a):
  h1,h2=struct.unpack_from('<HH',image,a-0x08040000);s=(h1>>10)&1;i1=1-(((h2>>13)&1)^s);i2=1-(((h2>>11)&1)^s)
  value=(s<<24)|(i1<<23)|(i2<<22)|((h1&1023)<<12)|((h2&2047)<<1)
  return a+4+(value-(1<<25) if s else value)
-for at in (0x081033c0,0x0810343a):
- check(bl_target(patched,at)==PC['mo_next'] and bl_target(stock,at)==0x8103c62,'poll call %x goes to mo_next (stock: the merger 0x08103c62)'%at)
+for at in (0x081034a8,0x08103522):
+ check(bl_target(patched,at)==PC['mo_next'] and bl_target(stock,at)==0x8103d4a,'poll call %x goes to mo_next (stock: the merger 0x08103d4a)'%at)
 MSGB=0x24020000;SRCB=0x24020010
 def fill(m):
  """One message in every merger source: serial parsers A/B (raw bytes), USB host ring, M7 ring."""
@@ -179,7 +179,7 @@ def drain(m,fn):
   if not r:break
   out.append((bytes(m.mem_read(MSGB,5)),m.mem_read(SRCB,1)[0]))
  return out
-ref=machine(stock);fill(ref);want=drain(ref,0x8103c62)
+ref=machine(stock);fill(ref);want=drain(ref,0x8103d4a)
 mine=machine(patched);fill(mine);got=drain(mine,PC['mo_next'])
 check(len(want)==4 and got==want,'mo_next returns the stock merger\'s messages, order and src bytes: '+' '.join(m.hex()+'/%d'%s for m,s in got))
 SER=[PORT+0x630,PORT+0x630+0x2018]
@@ -190,10 +190,10 @@ def uart_send(m):
  i=m.reg_read(UC_ARM_REG_R0)
  if uart_ok[0]:uart[i].extend(m.mem_read(m.reg_read(UC_ARM_REG_R1),m.reg_read(UC_ARM_REG_R2)))
  m.reg_write(UC_ARM_REG_R0,uart_ok[0])
-stub(u,0x8104158,uart_send)
-def setting(tag,v):call(u,0x8120264,SETTINGS,tag,v);main()
+stub(u,0x8104240,uart_send)
+def setting(tag,v):call(u,0x8120878,SETTINGS,tag,v);main()
 def thru(mode):
- setting(0x292,mode);uart[0].clear();uart[1].clear();fill(u);n=len(drain(u,PC['mo_next']));usb()
+ setting(0x293,mode);uart[0].clear();uart[1].clear();fill(u);n=len(drain(u,PC['mo_next']));usb()
  return n,bytes(uart[0]),bytes(uart[1])
 detach();main()
 check(thru(0)==(4,b'',b''),'DIN Out Default: inputs handled as stock, nothing added to the DIN outputs')
@@ -211,9 +211,9 @@ fill(u);drain(u,PC['mo_next'])
 check(q_open(SER[0])==before and len(q_open(SER[1]))==3,'thru never writes a serial queue with 3 slots waiting (stock indices have no full check)')
 w32(u,q+0x2010,u32(u,q+0x2014));u.mem_write(q+(u32(u,q+0x2010)&3)*0x804+0x500,bytes(4))
 w=u32(u,SER[1]+0x2010);u.mem_write(SER[1]+(w&3)*0x804+0x500,bytes(4))
-setting(0x292,0)
+setting(0x293,0)
 # m5: one input owns clock/transport (MIDI in > computer > USB host); 300 ms of silence hands it over
-NOW=0x3001eb3c
+NOW=0x3001ef04
 def din_in(b):
  w=u32(u,PORT+0x204)
  for i,x in enumerate(b):u.mem_write(PORT+((w+i)&0x1ff),bytes([x]))
@@ -239,7 +239,7 @@ check(got()==[],'then the USB host clock is dropped (the computer outranks it)')
 din_in([0xfc,0xf8])
 check(got()==[(0xfc,0),(0xf8,0)],'MIDI in stop + clock take over from the computer at once')
 # m6: Clock Src USB: the computer, then the USB host port, then MIDI in
-w32(u,TOAST,0);setting(0x294,1);w32(u,NOW,1002000)
+w32(u,TOAST,0);setting(0x295,1);w32(u,NOW,1002000)
 check(u32(u,TOAST)==(9<<8|1),'Clock Src changed to USB: band shows the USB order (T_CLOCK, 1)')
 w32(u,TOAST,0);main()
 check(u32(u,TOAST)==0,'no band again while Clock Src stays the same')
@@ -251,7 +251,7 @@ pc_in(F8)
 check(got()==[(0xf8,1)],'Clock Src USB: the computer outranks the USB host')
 w32(u,NOW,1002400);din_in([0xf8])
 check(got()==[(0xf8,0)],'Clock Src USB: MIDI in followed once USB has been silent for 300 ms')
-setting(0x294,0)
+setting(0x295,0)
 check(u32(u,TOAST)==(9<<8|0),'Clock Src back to MIDI In: band shows the MIDI In order (T_CLOCK, 0)')
 
 # DIN Sync: load dump on the serial outputs
@@ -261,21 +261,21 @@ def din_run(passes=40,dt=20):
 setmap(MAPPED);tset(0,0x4,lvl_lo+(lvl_hi-lvl_lo)//2);tset(3,0x4,lvl_hi)
 u.mem_write(LOADBUF,b'Song\0');main();u.mem_write(LOADBUF,b'\0')
 check(din_run()==(b'',b''),'Map CC Sync USB: load complete sends nothing on MIDI out')
-setting(0x293,3);w32(u,TOAST,0)
+setting(0x294,3);w32(u,TOAST,0)
 u.mem_write(LOADBUF,b'Song\0');main();u.mem_write(LOADBUF,b'\0');a,b=din_run()
 check(a==b==cc_bytes(GEN) and sent==[] and u32(u,TOAST)==0,'Map CC Sync MIDI Out, no USB device: load complete + 500 ms sends the 4 CCs on both serial outputs, no band')
 attach();a,b=din_run()
 check(a==b==b'' and sent==[],'Map CC Sync MIDI Out: USB attach sends nothing (attach dump is USB only)')
 u.mem_write(LOADBUF,b'Song\0');main();u.mem_write(LOADBUF,b'\0');a,b=din_run()
 check(a==b==cc_bytes(GEN) and sent==[],'Map CC Sync MIDI Out + USB device: load complete dumps on MIDI out only')
-setting(0x293,2);detach();main();attach();a,b=din_run()
+setting(0x294,2);detach();main();attach();a,b=din_run()
 check(a==b==b'' and sent==GEN,'Map CC Sync USB+MIDI Out: USB attach dumps on USB only')
 u.mem_write(LOADBUF,b'Song\0');main();u.mem_write(LOADBUF,b'\0');a,b=din_run()
 check(a==b==cc_bytes(GEN) and sent==GEN,'Map CC Sync USB+MIDI Out: load complete dumps on USB and MIDI out')
-setting(0x293,0);detach();main();attach(0x1235,0x0128);a,b=din_run()
+setting(0x294,0);detach();main();attach(0x1235,0x0128);a,b=din_run()
 u.mem_write(LOADBUF,b'Song\0');main();u.mem_write(LOADBUF,b'\0');c,d=din_run()
 check(a==b==c==d==b'' and sent==[],'Map CC Sync Off: attach and load send nothing')
-detach();main();setting(0x293,2)
+detach();main();setting(0x294,2)
 # 100 CCs: DIN batches of 16 (48 bytes), each once both serial queues are idle
 setmap(big);detach();main()
 uart[0].clear();uart[1].clear();sizes=[]
@@ -290,5 +290,5 @@ for _ in range(45):main(50);usb()
 check(u32(u,TOAST)==(8<<8|5),'MIDI output that never sends: toast MAP CC SYNC: MIDI OUT STUCK after 1 s')
 uart_ok[0]=1
 for _ in range(10):usb()
-setmap(MAPPED);setting(0x293,1)
+setmap(MAPPED);setting(0x294,1)
 print(H.checks,"checks passed")

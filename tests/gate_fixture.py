@@ -2,14 +2,14 @@
 from firmware_harness import *
 import firmware_harness as H
 NGBASE=0x38800400;NGTRACK=NGBASE+4;NGSTRIDE=40
-EQ=0xc0000000;GT=M['symbols']['gate7'];EQSOURCE=0x806a2a8
+EQ=0xc0000000;GT=M['symbols']['gate7'];EQSOURCE=0x806ac48
 
 def gsetup(image=patched,ch=0,stereo=True,chain=True):
  u=machine(image,double=True);heap=[0xc0010000];seen=[]
  def alloc(u):
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x80412a4,alloc)
- call(u,GT['gate_construct'] if image==patched else 0x8042e60,EQ,4)
+ stub(u,0x80413f0,alloc)
+ call(u,GT['gate_construct'] if image==patched else 0x8042fb0,EQ,4)
  w32(u,EQ+0x18,ch);u.mem_write(EQ+0x1e,struct.pack('<H',ch))
  if chain:
   w32(u,EQ+8,NEXT);w32(u,NEXT,VT);w32(u,VT+12,NEXT_FN|1)

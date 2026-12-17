@@ -38,14 +38,14 @@ def setup(image=patched,chain=True):
  u=machine(image);heap=[0xc0010000];nexts=[]
  def alloc(u):
   size=u.reg_read(UC_ARM_REG_R0);a=heap[0];heap[0]=(a+size+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x80412a4,alloc)
+ stub(u,0x80413f0,alloc)
  def double_compare(u,a,n,_):
   value=struct.unpack('<f',struct.pack('<I',u.reg_read(UC_ARM_REG_S14)))[0]
   threshold=struct.unpack('<d',struct.pack('<Q',u.reg_read(UC_ARM_REG_D5)))[0]
   flags=3 if math.isnan(value) or math.isnan(threshold) else 2 if value>threshold else 6 if value==threshold else 8
-  u.reg_write(UC_ARM_REG_FPSCR,(u.reg_read(UC_ARM_REG_FPSCR)&0x0fffffff)|(flags<<28));u.reg_write(UC_ARM_REG_PC,0x8042825)
- u.hook_add(UC_HOOK_CODE,double_compare,begin=0x804281c,end=0x804281c)
- call(u,0x8042364,OBJ,48000,32)
+  u.reg_write(UC_ARM_REG_FPSCR,(u.reg_read(UC_ARM_REG_FPSCR)&0x0fffffff)|(flags<<28));u.reg_write(UC_ARM_REG_PC,0x8042975)
+ u.hook_add(UC_HOOK_CODE,double_compare,begin=0x804296c,end=0x804296c)
+ call(u,0x80424b0,OBJ,48000,32)
  w32(u,OBJ+0x18,12);u.mem_write(OBJ+0x1e,struct.pack('<H',12))
  if chain:
   w32(u,OBJ+8,NEXT);w32(u,NEXT,VT);w32(u,VT+12,NEXT_FN|1)
@@ -66,7 +66,7 @@ def block(u,l,r,evs=(),process=None):
 
 def signal(amp,b,frequency=1000):return [amp*math.sin(2*math.pi*frequency*(b*32+i)/48000) for i in range(32)]
 def report(u):return struct.unpack('<IHBBI',u.mem_read(0x38800f40,12))
-check(u32(machine(),0x806a24c)==M['symbols']['gr7']['gr_process']|1,'desktop compressor vtable points to new telemetry wrapper')
+check(u32(machine(),0x806abec)==M['symbols']['gr7']['gr_process']|1,'desktop compressor vtable points to new telemetry wrapper')
 check(hashlib.sha256((ROOT/'build'/'cm7.bin').read_bytes()).hexdigest()=='04d2cd048283d02db2bb90d6f29c6b729a38fa8e3032dc6a5e5dd6dcef686579','hardware-tested CPU M7 code is byte-identical')
 # Exercise changing compressor parameters, lookahead, stereo levels, bypass,
 # silence and chain returns while comparing against the original firmware.
@@ -107,27 +107,27 @@ for amp in [0,0.00001]:
 # Function-level telemetry rejects NaN, clamps extremes and has no state writes
 # into the compressor object when called after a minimal stock-return stub.
 for left,right,makeup,on,want in [(0,0,0,1,0),(-1,-2,0,1,120),(-1,-2,1,1,181),(float('nan'),float('nan'),0,1,0),(-100,-100,0,1,1200),(-10,-10,0,0,0)]:
- u=machine();stub(u,0x8042648,lambda u:u.reg_write(UC_ARM_REG_R0,42))
+ u=machine();stub(u,0x8042798,lambda u:u.reg_write(UC_ARM_REG_R0,42))
  u.mem_write(OBJ+0xbc,struct.pack('<f',1.0));u.mem_write(OBJ+0xd4,struct.pack('<f',1.0));u.mem_write(OBJ+0xc0,struct.pack('<f',left));u.mem_write(OBJ+0xd8,struct.pack('<f',right));u.mem_write(OBJ+0xfc,struct.pack('<f',makeup));u.mem_write(OBJ+0x28,bytes([not on]));before=bytes(u.mem_read(OBJ,0x130))
  for _ in range(32):ret=call(u,M['symbols']['gr7']['gr_process'],OBJ,CTX)
  check(report(u)[1]==want and report(u)[2]==on and ret==42 and bytes(u.mem_read(OBJ,0x130))==before,'telemetry units/edge case '+str((left,right,makeup,on)))
 # UI tests execute actual stock presenter, buffer getter and flip. DMA/hardware
 # are stubbed as for v0.1.0. Settings rows use the mapped desktop layout.
-APP=0x30010000;PAGE=APP+0x1e978;LIST=PAGE+0x9c8;DISP=0x30001d80;SURF=0x24030000;FB=0xc1000000
+APP=0x30010000;PAGE=APP+0x1e978;LIST=PAGE+0x9c8;DISP=0x30001d88;SURF=0x24030000;FB=0xc1000000
 THR=LIST+0xe8+27*0x330
 
 def ui(gr=100,on=1,visible=True,hidden=False,y=40,kind=12,fmt=4,bpp=2):
- u=machine();w32(u,0x3000d9fc,APP);w32(u,APP+0x2b4,PAGE if visible else APP+0x1000)
+ u=machine();w32(u,0x3000ddb0,APP);w32(u,APP+0x2b4,PAGE if visible else APP+0x1000)
  u.mem_write(PAGE+0xa3e0,struct.pack('<H',kind));u.mem_write(LIST+4,struct.pack('<iiii',0,0,320,180));w32(u,LIST+0x99e8,38)
  for k in range(38):u.mem_write(LIST+0xe8+k*0x330+0x32c,struct.pack('<H',0x100+k))
  u.mem_write(THR+0x32c,struct.pack('<H',0x132));u.mem_write(THR+4,struct.pack('<iiii',0,y,320,28));u.mem_write(THR+0x30,bytes([hidden]))
  u.mem_write(0x38800f40,struct.pack('<IHBBI',0x44475232,gr,on,0,1));u.mem_write(0x38800f00,struct.pack('<IHHI',0x44504355,500,800,1))
  for i,off in enumerate([0x120,0x12c,0x138,0x144]):u.mem_write(DISP+off,struct.pack('<IHHBBH',FB+i*0x50000,320,240,fmt,0,bpp))
  u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,fmt,0,bpp))
- stub(u,0x8101660,lambda u:None);stub(u,0x8112b9a,lambda u:None)
+ stub(u,0x8101744,lambda u:None);stub(u,0x8112f02,lambda u:None)
  return u
 
-def render(u):call(u,0x8137458,SURF,1)
+def render(u):call(u,0x8137b28,SURF,1)
 def px(u,x,y):return struct.unpack('<H',u.mem_read(FB+(y*320+x)*2,2))[0]
 for gr,want in [(0,0),(20,71),(100,160),(250,252),(400,320),(1200,320)]:
  u=ui(gr);render(u);row=[px(u,x,199) for x in range(320)]
@@ -144,14 +144,14 @@ for fmt,bpp in [(1,4),(2,3),(3,2)]:
  check(bytes(u.mem_read(FB+(199*320)*bpp,bpp))!=bytes(bpp),'compressor bar draws in pixel format '+str(fmt))
 # Use actual stock dirty check; stub only its page/widget polling subcalls.
 FLAGS=0x24001000
-u=ui();polls=[];stub(u,0x81397b8,lambda u:polls.append(1));PAGEVT=0x24001100;POLL_FN=0x080dfe00
+u=ui();polls=[];stub(u,0x8139e88,lambda u:polls.append(1));PAGEVT=0x24001100;POLL_FN=0x080dfe00
 w32(u,PAGE,PAGEVT);w32(u,PAGEVT,POLL_FN|1);stub(u,POLL_FN,lambda u:None)
 def tick(seq,gr,on=1):
  u.mem_write(0x38800f40,struct.pack('<IHBBI',0x44475232,gr,on,0,seq));u.mem_write(FLAGS,bytes(2))
- call(u,0x813408e,APP+0x280,FLAGS,end=0x8134092)
+ call(u,0x81347c6,APP+0x280,FLAGS,end=0x81347ca)
  return bytes(u.mem_read(FLAGS,2))
 # Static check of the actual loop call plus execution through the new wrapper.
-check(patched[0xf408e:0xf4092]!=stock[0xf408e:0xf4092],'UI loop redraw-check call is patched')
+check(patched[0xf47c2:0xf47c6]!=stock[0xf47c2:0xf47c6],'UI loop redraw-check call is patched')
 forced=[tick(s,50+s) for s in range(1,31) for _ in range(4)]
 check(9<=forced.count(b'\1\1')<=11 and len(polls)==120,'moving reduction redraws at most once per third report; stock poll still runs')
 check(bytes(u.mem_read(APP+0x2b8,2))==bytes(2),'actual stock dirty checker clears force flags')
@@ -210,12 +210,12 @@ for fmt,bpp in [(1,4),(2,3),(3,2),(4,2)]:
  check(on_pixels==[expected]*7,'compact mint bar pixel encoding, format '+str(fmt))
 # Startup initializes .data with this exact copy routine, and the color getter
 # loads the requested indexed ARGB word from SRAM. Neither routine is stubbed.
-def load_palette(u):call(u,0x081004d4,0x0814d230,0x30000000,0x300000ec)
+def load_palette(u):call(u,0x081004d4,0x814d910,0x30000000,0x300000f4)
 a=machine(stock);b=machine();load_palette(a);load_palette(b)
 for index in range(34):
- old=call(a,0x08101064,DISP,index);new=call(b,0x08101064,DISP,index)
- check(new==(0xffc8643c if index in [4,32] else old),'actual stock palette getter: '+str(index)+(' is the Tanzanite accent' if index in [4,32] else ' unchanged'))
-check([i for i in range(0xec) if a.mem_read(0x30000000+i,1)!=b.mem_read(0x30000000+i,1)]==[16,17,18,128,129,130],'startup .data differs only in two accent RGB triplets; alpha and pointers preserved')
+ old=call(a,0x08101148,DISP,index);new=call(b,0x08101148,DISP,index)
+ check(new==old,'actual stock palette getter: '+str(index)+' unchanged')
+check([i for i in range(0xec) if a.mem_read(0x30000000+i,1)!=b.mem_read(0x30000000+i,1)]==[],'startup .data, the palette included, is the stock one')
 # Execute the actual selected-row renderer and stock rectangle/palette path.
 # Only final display-hardware fill and generic child iteration are stubbed.
 def row_color(image,selected):
@@ -225,13 +225,13 @@ def row_color(image,selected):
  u.mem_write(context,b'\0\1\0\0'+struct.pack('<I',surface));u.mem_write(clip,struct.pack('<iiii',0,0,320,240))
  u.mem_write(surface,struct.pack('<IHHBBH',FB,320,240,4,1,2))
  seen=[]
- stub(u,0x08101408,lambda u:seen.append(u.reg_read(UC_ARM_REG_R1)))
- stub(u,0x0813a1f8,lambda u:None)
- call(u,0x0813d3a8,row,context,clip)
+ stub(u,0x081014ec,lambda u:seen.append(u.reg_read(UC_ARM_REG_R1)))
+ stub(u,0x0813a8c8,lambda u:None)
+ call(u,0x0813da78,row,context,clip)
  return seen
-check(row_color(stock,1)==[0xffff6af3] and row_color(patched,1)==[0xffc8643c],'real selected-row render path uses the Tanzanite accent instead of pink')
+check(row_color(stock,1)==[0xffff6af3] and row_color(patched,1)==[0xffff6af3],'real selected-row render path uses the stock accent')
 check(row_color(stock,0)==row_color(patched,0)==[0xff141414],'real unselected-row background is unchanged')
-check(patched[0xf9790:0xf9792]==bytes.fromhex('8023'),'clock label narrowed to 128 pixels for two separate indicators')
+check(patched[0xf9e60:0xf9e62]==bytes.fromhex('8023'),'clock label narrowed to 128 pixels for two separate indicators')
 # The CPU audio payload is preserved; saturation extends the GR wrapper.
 # Audio wrapper now includes optional saturation; zero-drive equivalence is tested above.
 print(str(checks-ui_before)+' new v0.4.0 overlay/palette checks passed.')

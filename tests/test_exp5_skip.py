@@ -10,7 +10,7 @@ check(hashlib.sha256((folder/'patch_bluebox.py').read_bytes()).hexdigest()=='798
 spec=importlib.util.spec_from_file_location('exp4',folder/'patch_bluebox.py');p4=importlib.util.module_from_spec(spec);spec.loader.exec_module(p4)
 ref=p4.transform(stock)
 check(hashlib.sha256(ref).hexdigest()=='cd813d8d5596eea97f67dd6dc913c5a31f71dab78f1c490d41a0a37d80211198','exp.4 reference image rebuilt from stock')
-GS=0x38800000;XS=0x38800200;RC=0x38800120;BODY=0x805287c
+GS=0x38800000;XS=0x38800200;RC=0x38800120;BODY=0x8052a50
 GMODE=0x1a0;GSIZE=0x1a2;GDENS=0x1a3
 def lines(u):return [(u32(u,DOBJ+0x30+i*0x1c),u32(u,DOBJ+0x34+i*0x1c),u32(u,DOBJ+0x44+i*0x1c)) for i in range(6)]
 def rings_zero(u):

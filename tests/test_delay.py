@@ -1,11 +1,11 @@
 from delay_fixture import *
 
-check(stock[0x10f52:0x10f54]==bytes.fromhex('0023') and stock[0x10f58:0x10f5c]==bytes.fromhex('87f87332'),'native desktop graph configures delay wet-only at object +0x273')
-check(u32(machine(),0x806b014)==SYMS['dly_process']|1,'desktop delay process pointer targets wrapper')
-check(u32(machine(),0x806a33c)==SYMS['delay_reverb_process']|1,'desktop reverb process pointer targets send wrapper')
+check(stock[0x11102:0x11104]==bytes.fromhex('0023') and stock[0x11108:0x1110c]==bytes.fromhex('87f87332'),'native desktop graph configures delay wet-only at object +0x273')
+check(u32(machine(),0x806b9b4)==SYMS['dly_process']|1,'desktop delay process pointer targets wrapper')
+check(u32(machine(),0x806acdc)==SYMS['delay_reverb_process']|1,'desktop reverb process pointer targets send wrapper')
 # A fresh graph must not inherit backup-SRAM audio or control values.
 u=machine();u.mem_write(DS,bytes([0x77])*348);w32(u,DS,0x44454c35)
-stub(u,0x8052478,lambda u:u.reg_write(UC_ARM_REG_R0,42))
+stub(u,0x805264c,lambda u:u.reg_write(UC_ARM_REG_R0,42))
 ret=call(u,SYMS['dly_construct'],DOBJ)
 check(ret==42 and u32(u,DS)==0x44454c35 and bytes(u.mem_read(DS+4,40))==bytes(40) and u32(u,DS+56)==0,'graph constructor preserves stock return and clears retained delay/send state')
 # Disabled additions preserve native PCM, object state, line memory and chain.
@@ -61,7 +61,7 @@ w32(u,REV,RVT);w32(u,RVT+0x54,RFN|1);stub(u,RFN,lambda u:u.reg_write(UC_ARM_REG_
 u.mem_write(RBUS,struct.pack('<IIIIBBxx',32,32,RBUF,RBUF+0x100,1,1));u.mem_write(RBUF,bytes(512));seen=[]
 def reverb_input(u):
  seen.append(bytes(u.mem_read(RBUF,128))+bytes(u.mem_read(RBUF+0x100,128)));u.reg_write(UC_ARM_REG_R0,9)
-stub(u,0x80489a0,reverb_input)
+stub(u,0x8048af0,reverb_input)
 ret=call(u,SYMS['delay_reverb_process'],REV,CTX)
 check(ret==9 and struct.unpack('<64f',seen[-1])==stash and u32(u,DS+56)==0,'pending send reaches reverb input before stock process, cleared once, return preserved')
 u.mem_write(RBUF,bytes(512));call(u,SYMS['delay_reverb_process'],REV,CTX)

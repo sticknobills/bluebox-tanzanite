@@ -5,12 +5,9 @@ from firmware_harness import *
 import firmware_harness as H
 from cache_fixture import init as cache_init,CACHE,SID
 import base64,json,random,gc
-S=M['symbols']['4'];IO=0x38800d80;PT=0x38800ec0;TICK=0x3000da08
-ref=json.loads((ROOT/'tests/references/c12-reference.json').read_text());c12=bytearray(stock)
-for p0 in ref['patches']:
- b=base64.b64decode(p0['new']);c12[p0['offset']:p0['offset']+len(b)]=b
-c12=bytes(c12);OLD=ref['symbols']['4']['record_pcm24_fast']
-check(hashlib.sha256(c12).hexdigest()==ref['patched_sha256'],'preserved C12 hardware-test baseline reconstructed exactly')
+S=M['symbols']['4'];IO=0x38800d80;PT=0x38800ec0;TICK=0x3000ddbc
+# 1.5.5: the baseline is the official converter (C12, a 1.5.2 build, matched it byte for byte).
+c12=stock;OLD=0x08109178
 check(hashlib.sha256((ROOT/'src/pcm24_hot_m4.h').read_text().replace('__attribute__((noinline)) ','').replace('record_pcm24_scalar','record_pcm24_fast').encode()).hexdigest()=='fdf7900e9e3cf75bb6c15a27b8e851367b542e816e492598b2b2f4bceb6fcef2','cold edge/NaN path retains exact pinned tested C12 scalar conversion source')
 SRC=0x24020000;RIGHT=0x24030000;DST=0x24040000;TXT=0x24060000
 u0=machine(c12,cpu_model=UC_CPU_ARM_CORTEX_M4);u1=machine(cpu_model=UC_CPU_ARM_CORTEX_M4)
@@ -91,7 +88,7 @@ for n in (0,-1,-0x80000000):call(u,S['record_pcm24_stereo'],0xdead0000,0xdead000
 check(True,'two-pass stereo nonpositive counts return without touching unmapped input/output')
 del u;gc.collect()
 
-GLOBAL=0x3000ab38;TEMP=0xc3300000;FILE=GLOBAL+0x10
+GLOBAL=0x3000abe8;TEMP=0xc3300000;FILE=GLOBAL+0x10
 def writer(image,ch,block,header):
  u=cache_init(image,'missing',cpu_model=UC_CPU_ARM_CORTEX_M4)
  w32(u,GLOBAL,CACHE);w32(u,GLOBAL+8,TEMP)
@@ -99,7 +96,7 @@ def writer(image,ch,block,header):
  w32(u,GLOBAL+0x1c,header if not block else block*0x20000);w32(u,GLOBAL+0x60,block)
  u.mem_write(GLOBAL+0x54,struct.pack('<H',ch));u.mem_write(FILE+0x28,b'\1')
  start=max(0,(block*0x20000-header)//(3*ch));first=start//0x9800
- table=u32(u,CACHE+0x352c);pool=[]
+ table=u32(u,CACHE+0x3a2c);pool=[]
  for rel in range(3):
   page=first+rel;idx=rel*ch
   for channel in range(ch):
@@ -112,13 +109,13 @@ def writer(image,ch,block,header):
  def fat(q):
   p=q.reg_read(UC_ARM_REG_R1);n=q.reg_read(UC_ARM_REG_R2);writes.append(bytes(q.mem_read(p,n)))
   w32(q,q.reg_read(UC_ARM_REG_R3),n);q.reg_write(UC_ARM_REG_R0,0)
- stub(u,0x0811a64c,fat);stub(u,0x0810311c,lambda q:logs.append(q.reg_read(UC_ARM_REG_R0)))
- for k,at in enumerate((0x0810aa50,0x0810aa6c)):
+ stub(u,0x0811ac40,fat);stub(u,0x08103204,lambda q:logs.append(q.reg_read(UC_ARM_REG_R0)))
+ for k,at in enumerate((0x0810adb6,0x0810add2)):
   u.hook_add(UC_HOOK_CODE,lambda q,a,n,d,k=k:hits.__setitem__(k,hits[k]+1),begin=at,end=at)
- ret=call(u,0x0810a8d0,GLOBAL,SID,block)
+ ret=call(u,0x0810ac38,GLOBAL,SID,block)
  assert not logs and len(writes)==1 and len(writes[0])==(0x20000-header if not block else 0x20000)
  assert all(bytes(u.mem_read(p,len(data)))==data for p,data in pool),'source changed'
- result=(writes,bytes(u.mem_read(CACHE,0x3700)),bytes(u.mem_read(GLOBAL,0x3000)),ret)
+ result=(writes,bytes(u.mem_read(CACHE,0x3b40)),bytes(u.mem_read(GLOBAL,0x3000)),ret)
  del u;gc.collect();return result,hits
 for ch in (1,2):
  for header in (44,46):

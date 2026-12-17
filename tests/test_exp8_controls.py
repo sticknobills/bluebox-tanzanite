@@ -12,13 +12,13 @@ spec=importlib.util.spec_from_file_location('exp7',folder/'patch_bluebox.py');p7
 ref=p7.transform(stock)
 check(hashlib.sha256(ref).hexdigest()=='52e2e625858c8499060010da4fea2157dca184e7fd0f37ebc980f28e0894d4b0','exp.7 reference image rebuilt from stock')
 report={}
-W=0x24010000;CLOCK=0x3001eb3c;S4=M['symbols']['4']
+W=0x24010000;CLOCK=0x3001ef04;S4=M['symbols']['4']
 T_LOCUT=0x1b9;T_HICUT=0x1ac
 
 # ---- 1. Parameter definitions, labels and names (real native initializer).
 u=machine();heap=[0xc0010000]
 def alloc(q):a=heap[0];heap[0]=(a+q.reg_read(UC_ARM_REG_R0)+15)&~15;q.reg_write(UC_ARM_REG_R0,a)
-stub(u,0x8103128,alloc);call(u,0x8134cb8,0);stub(u,0x813a414,lambda q:None)
+stub(u,0x8103210,alloc);call(u,0x81353ec,0);stub(u,0x813aae4,lambda q:None)
 TABLE=0xc0010000
 def label(pid):
  ptr=u32(u,TABLE+pid*28+4)
@@ -34,7 +34,7 @@ check(b'Granulr\0' in patched,'FX1 Granular title reads Granulr')
 clk=[60000]
 def bind(pid,slot,value):
  u.mem_write(W,bytes(0x3d0));u.mem_write(W+0x32,struct.pack('<H',slot));u.mem_write(W+0x3c9,b'\1')
- call(u,0x8127b84,W,pid,value&0xffffffff,1)
+ call(u,0x81282bc,W,pid,value&0xffffffff,1)
 def val():return struct.unpack('<i',u.mem_read(W+0x98,4))[0]
 def turn(delta,ms=1000):
  clk[0]+=ms;w32(u,CLOCK,clk[0]);call(u,S4['dly_turn'],W,delta&0xffffffff)

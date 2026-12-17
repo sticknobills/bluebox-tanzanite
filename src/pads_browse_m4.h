@@ -104,14 +104,14 @@ FN2 static void prev_tick(struct pv_ui *u, uint32_t now) {
 }
 
 /* ------------------------------------------------------------------ the stock keyboard (every page that opens it) */
-/* UIKeyboard's OnChildEvent (its class slot 0x0814C6EC). Stock: ^ toggles capitals until pressed again. Ours: one
+/* UIKeyboard's OnChildEvent (its class slot 0x0814CDCC). Stock: ^ toggles capitals until pressed again. Ours: one
  * capital, then off; ^ held 0.5 s locks (lit); a tap on a locked ^ unlocks. The digits page also shows symbols and
  * the backspace key. Symbols are only those a FAT name and the project's XML take unescaped; no '.', so no name can
  * be ".." (a folder above). */
-#define KB_NATIVE ((int (*)(uint8_t *, uint16_t *))0x0813a975u)
-#define KB_LAYOUT ((void (*)(uint8_t *, unsigned, unsigned))0x0813a615u)
-#define BTN_TEXT ((void (*)(uint8_t *, const char *))0x0813820du)
-#define BTN_ON ((void (*)(uint8_t *, unsigned))0x08138221u)
+#define KB_NATIVE ((int (*)(uint8_t *, uint16_t *))0x0813b045u)
+#define KB_LAYOUT ((void (*)(uint8_t *, unsigned, unsigned))0x0813ace5u)
+#define BTN_TEXT ((void (*)(uint8_t *, const char *))0x081388ddu)
+#define BTN_ON ((void (*)(uint8_t *, unsigned))0x081388f1u)
 #define KB_LOWER(k) ((k)[0x1394])    /* 1 small letters; 0, as it starts, capitals (measured: emulator 2026-12-03) */
 #define KB_ALPHA(k) ((k)[0x1395])
 #define KB_ROW2 0x674u

@@ -1,11 +1,11 @@
 /* Desktop-specific settings-list integration. Included after pixel().
- * Global app pointer: literal loaded by desktop main loop 0x0810d358.
- * Settings page: app+0x1e978, constructed at 0x08134a0c.
- * Kind: page+0xa3e0, stored by 0x0813ced0; settings kind 0x0c.
- * List layout: 0x0813d74a; row lookup id: 0x0813d9ca.
+ * Global app pointer: literal loaded by desktop main loop 0x0810d6c0.
+ * Settings page: app+0x1e978, constructed at 0x08135144.
+ * Kind: page+0xa3e0, stored by 0x0813d5a0; settings kind 0x0c.
+ * List layout: 0x0813de1a; row lookup id: 0x0813e09a.
  */
 #include "meter_shared.h"
-#define APP_POINTER (*(volatile uint32_t *)0x3000d9fcu)
+#define APP_POINTER (*(volatile uint32_t *)0x3000ddb0u)
 static int ram_span(uint32_t a,uint32_t n) {
     return (a>=0x24000000u && n<=0x80000u && a<=0x24080000u-n) ||
            (a>=0x30000000u && n<=0x48000u && a<=0x30048000u-n) ||
@@ -74,7 +74,7 @@ struct gr_tick_state {uint32_t magic,seq;uint16_t gr;uint8_t on,active,height,ro
 #define GT ((volatile struct gr_tick_state *)0x38800fc0u)
 #define GT_MAGIC 0x44475434u
 typedef void (*dirty_fn)(uint8_t *,uint8_t *);
-#define STOCK_DIRTY ((dirty_fn)0x08139587u)
+#define STOCK_DIRTY ((dirty_fn)0x08139c57u)
 void gr_tick(uint8_t *pages,uint8_t *flags) {
     backup_enable();
     PWR_CR1 |= 1u<<8;

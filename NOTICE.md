@@ -8,13 +8,19 @@ Tanzanite is unofficial firmware for the 1010music bluebox desktop. It is not 
 
 ## Credits
 
-* **Cobalt** by [sbsmnt](https://github.com/sbsmnt), [bluebox-cobalt-mod](https://github.com/sbsmnt/bluebox-cobalt-mod), version 1.2.0: Tanzanite's starting point. Cobalt's work includes the FX1 delay modes, the Gazer reverb, the per-track noise gate, tape master saturation, the compressor meters, the overdub fix, scenes and MIDI features, the theme editor and the patchers.
+* **Cobalt** by [sbsmnt](https://github.com/sbsmnt), [bluebox-cobalt-mod](https://github.com/sbsmnt/bluebox-cobalt-mod), version 1.2.0: Tanzanite's starting point. Cobalt's work includes the FX1 delay modes, the Gazer reverb, the per-track noise gate, tape master saturation, the compressor meters, the overdub fix, Program Change, Bank Select and MIDI features, the theme editor and the patchers.
 * **BlueLex** by lexnels, [bluelex-bluebox-euro](https://github.com/lexnels/bluelex-bluebox-euro): parts of Cobalt were adapted from it — the CPU meter, the compressor level and meter approach, Soft master saturation, delay pitch and the delay send to reverb.
 * **Milan Wulf** ([milanwulf](https://github.com/milanwulf)): Phones AUTO cue and the cue icons, contributed to Cobalt.
 * **Pads view** follows the design of the 1010music blackbox. It was written from a description of the blackbox's behaviour, without copying or translating any blackbox code.
 
-## Licences
+## Licence
 
-* **Tanzanite's own code and documents:** MIT licence (see LICENSE).
-* **Code from Cobalt and BlueLex:** their repositories carry no licence file. Tanzanite claims no licence over their code. Their authors keep their rights; their work is included in the community spirit in which it was shared, non-commercially, with credit.
-* If you are an author and want your work removed or credited differently, open an issue or get in touch.
+Copyright (C) 2026 sticknobills, sbsmnt, lexnels and contributors.
+
+Tanzanite is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It is distributed without any warranty; without even the implied warranty of merchantability or fitness for a particular purpose. The full text is in [LICENSE](LICENSE).
+
+* The licence covers Tanzanite's own code and documents, and the code from Cobalt and BlueLex. Both are published under the same licence.
+* Tanzanite has modified Cobalt 1.2.0 since November 2026. The [CHANGELOG](CHANGELOG.md) lists the changes by version.
+* The licence does not cover 1010music's firmware.
+* A patched BLUEBOX.BIN contains 1010music's firmware, so do not share it. Share the patcher instead.
+* If you are an author and want your work credited differently, open an issue or get in touch.

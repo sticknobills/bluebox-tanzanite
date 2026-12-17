@@ -9,9 +9,9 @@ def definitions(image):
  u=machine(image);heap=[0xc0010000]
  def allocate(u):  # bump allocator: the definitions table is the first block
   a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
- stub(u,0x8103128,allocate)
- call(u,0x8134cb8,0)
- return u,bytes(u.mem_read(0xc0010000,0x3934))
+ stub(u,0x8103210,allocate)
+ call(u,0x81353ec,0)
+ return u,bytes(u.mem_read(0xc0010000,0x3950))
 a,old=definitions(stock);b,new=definitions(patched)
 lo=0x43*28;hi=lo+28
 check(old[lo:hi]==bytes(28),'native desktop definition slot 0x43 is unused in stock')
@@ -22,8 +22,8 @@ check(id==0x43 and kind==8 and string(b,label)==b'Saturate:','native knob defini
 check(struct.unpack('<ii',new[lo+16:lo+24])==(0,1000) and string(b,key)==b'mstdrive','native knob range and project key are registered')
 
 def parameters(image,kind):
- u=machine(image);stub(u,0x8103128,lambda u:u.reg_write(UC_ARM_REG_R0,0xc0010000))
- u.mem_write(0x24010000,bytes([kind]));call(u,0x81202b8,0x24020000,0x24010000)
+ u=machine(image);stub(u,0x8103210,lambda u:u.reg_write(UC_ARM_REG_R0,0xc0010000))
+ u.mem_write(0x24010000,bytes([kind]));call(u,0x81208cc,0x24020000,0x24010000)
  n=struct.unpack('<H',u.mem_read(0x2402000a,2))[0];cap=struct.unpack('<H',u.mem_read(0x2402000c,2))[0]
  return u,[struct.unpack('<H2xi',u.mem_read(0xc0010000+8*i,8)) for i in range(n)],cap
 for kind in range(1,9):
@@ -32,9 +32,9 @@ for kind in range(1,9):
  check(new==expected,'native set kind '+str(kind)+': correct master/delay defaults and preserved other kinds')
  check(len(new)<=cap,'native set kind '+str(kind)+': entries stay within allocated capacity')
  if kind==2:
-  call(b,0x8120264,0x24020000,0x43,730)
-  check(call(b,0x8120234,0x24020000,0x43)==730,'actual native parameter set/get stores saturation changes')
-ids=list(struct.unpack('<6H',patched[0x10aea0:0x10aeac]))
+  call(b,0x8120878,0x24020000,0x43,730)
+  check(call(b,0x8120848,0x24020000,0x43)==730,'actual native parameter set/get stores saturation changes')
+ids=list(struct.unpack('<6H',patched[0x10b578:0x10b584]))
 check(ids==[0x13b,0x43,0x1b6,0x1b7,0x1b8,0],'master menu appends saturation after last compressor row and retains terminator')
 
 # Execute native parameter save/load loops. Only the XML object/storage
@@ -42,42 +42,42 @@ check(ids==[0x13b,0x43,0x1b6,0x1b7,0x1b8,0],'master menu appends saturation afte
 u=machine();heap=[0xc0010000]
 def allocate(u):
  a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
-stub(u,0x8103128,allocate);call(u,0x8134cb8,0);call(u,0x8120abc)
+stub(u,0x8103210,allocate);call(u,0x81353ec,0);call(u,0x81210b8)
 SET=0x24020000;TYPE=0x24010000;XML=0x24050000;VTYPE=0x24021000;VXML=0x24051000
-u.mem_write(TYPE,b'\x02');call(u,0x81202b8,SET,TYPE);call(u,0x8120264,SET,0x43,730)
+u.mem_write(TYPE,b'\x02');call(u,0x81208cc,SET,TYPE);call(u,0x8120878,SET,0x43,730)
 w32(u,SET,VTYPE);w32(u,VTYPE,0x80dfe01);stub(u,0x80dfe00,lambda u:u.reg_write(UC_ARM_REG_R0,2))
 w32(u,XML,VXML);w32(u,VXML,0x80dfe11);stub(u,0x80dfe10,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
 saved={};last=['']
-stub(u,0x8107b16,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
-stub(u,0x8106c92,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+stub(u,0x8107e9a,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+stub(u,0x8107016,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
 def property_key(u):
  last[0]=string(u,u.reg_read(UC_ARM_REG_R1)).decode();u.reg_write(UC_ARM_REG_R0,XML)
-stub(u,0x81074dc,property_key)
-stub(u,0x8106dc6,lambda u:saved.update({last[0]:u.reg_read(UC_ARM_REG_R1)}))
-stub(u,0x8106dba,lambda u:None)
-for pid,value in [(0x1b6,1),(0x1b7,275),(0x1b8,-3000)]:call(u,0x8120264,SET,pid,value&0xffffffff)
-call(u,0x8120b84,XML,XML,SET)
+stub(u,0x8107860,property_key)
+stub(u,0x810714a,lambda u:saved.update({last[0]:u.reg_read(UC_ARM_REG_R1)}))
+stub(u,0x810713e,lambda u:None)
+for pid,value in [(0x1b6,1),(0x1b7,275),(0x1b8,-3000)]:call(u,0x8120878,SET,pid,value&0xffffffff)
+call(u,0x8121180,XML,XML,SET)
 check(saved.get('mstdrive')==730,'actual native parameter writer emits mstdrive=730 through XML boundary')
 check([saved.get(k) for k in ('mstsatmode','msttapetone','mstsatout')]==[1,275,(-3000)&0xffffffff],'native XML writer includes Tape controls')
-for pid,value in [(0x1b6,0),(0x1b7,500),(0x1b8,0)]:call(u,0x8120264,SET,pid,value)
-call(u,0x8120264,SET,0x43,0)
-stub(u,0x81074a6,lambda u:u.reg_write(UC_ARM_REG_R0,0))
-stub(u,0x8106ae8,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+for pid,value in [(0x1b6,0),(0x1b7,500),(0x1b8,0)]:call(u,0x8120878,SET,pid,value)
+call(u,0x8120878,SET,0x43,0)
+stub(u,0x810782a,lambda u:u.reg_write(UC_ARM_REG_R0,0))
+stub(u,0x8106e6c,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
 def find_property(u):
  key=string(u,u.reg_read(UC_ARM_REG_R1)).decode();last[0]=key;u.reg_write(UC_ARM_REG_R0,XML if key in saved else 0)
-stub(u,0x810747c,find_property)
+stub(u,0x8107800,find_property)
 def read_integer(u):
  w32(u,u.reg_read(UC_ARM_REG_R1),saved[last[0]]);u.reg_write(UC_ARM_REG_R0,0)
-stub(u,0x8106d9e,read_integer)
-call(u,0x8120c3c,XML,SET)
-check(call(u,0x8120234,SET,0x43)==730,'actual native parameter reader restores mstdrive through XML boundary')
-check([call(u,0x8120234,SET,pid) for pid in (0x1b6,0x1b7,0x1b8)]==[1,275,(-3000)&0xffffffff],'native XML reader restores Tape controls')
+stub(u,0x8107122,read_integer)
+call(u,0x8121238,XML,SET)
+check(call(u,0x8120848,SET,0x43)==730,'actual native parameter reader restores mstdrive through XML boundary')
+check([call(u,0x8120848,SET,pid) for pid in (0x1b6,0x1b7,0x1b8)]==[1,275,(-3000)&0xffffffff],'native XML reader restores Tape controls')
 for key,pid,value in [('mstsatmode',0x1b6,0),('msttapetone',0x1b7,500),('mstsatout',0x1b8,0)]:
- saved.pop(key);call(u,0x8120264,SET,pid,value)
-saved.pop('mstdrive');call(u,0x8120264,SET,0x43,0);call(u,0x8120c3c,XML,SET)
-check(call(u,0x8120234,SET,0x43)==0,'older project without mstdrive retains safe zero default')
+ saved.pop(key);call(u,0x8120878,SET,pid,value)
+saved.pop('mstdrive');call(u,0x8120878,SET,0x43,0);call(u,0x8121238,XML,SET)
+check(call(u,0x8120848,SET,0x43)==0,'older project without mstdrive retains safe zero default')
 
-check([call(u,0x8120234,SET,pid) for pid in (0x1b6,0x1b7,0x1b8)]==[0,500,0],'alpha.5 project without new keys retains Soft/neutral Tone/unity trim')
+check([call(u,0x8120848,SET,pid) for pid in (0x1b6,0x1b7,0x1b8)]==[0,500,0],'alpha.5 project without new keys retains Soft/neutral Tone/unity trim')
 
 # Saturation scalar reference, independent Python implementation.
 def curve(x):return 1. if x>3 else -1. if x< -3 else x*(27+x*x)/(27+9*x*x)

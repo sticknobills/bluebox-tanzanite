@@ -58,12 +58,12 @@ aa,bb=custom(1);check(aa[4:128]==bb[4:128] and aa[132:]==bb[132:],'one-frame cal
 aa,bb=custom(0);check(aa==bb,'zero-frame callback leaves the bus untouched')
 aa,bb=custom(32,1,0);check(any(v!=0 for v in struct.unpack('<64f',bb)) and u.mem_read(BUS+16,1)==b'\0','silent mono input still publishes a live stereo reverb tail')
 # No callback allocation. Style switching never indexes stock table at 15.
-stub(u,0x80412a4,lambda u:(_ for _ in ()).throw(AssertionError('callback allocation')))
+stub(u,0x80413f0,lambda u:(_ for _ in ()).throw(AssertionError('callback allocation')))
 seen=[]
 def setter(q,a,n,d):
  if q.reg_read(UC_ARM_REG_R1)==0x155:
   f=struct.unpack('<f',struct.pack('<I',q.reg_read(UC_ARM_REG_S0)))[0];seen.append(f)
-h=u.hook_add(UC_HOOK_CODE,setter,begin=0x8044da4,end=0x8044da4)
+h=u.hook_add(UC_HOOK_CODE,setter,begin=0x8044ef4,end=0x8044ef4)
 for n in range(80):rblock(u,signal(.2,n),evs=[(0x155,15 if n%2 else n%15),(0x1b0,1000 if n%3 else 0)])
 u.hook_del(h)
 check(seen and all(0<=v<15 for v in seen),'rapid style changes keep Shoegaze out of the native fifteen-entry preset table')

@@ -19,7 +19,7 @@ check(u32(a,e+4)==4,'periodic snapshot refreshes without another UI edit')
 u.mem_write(e,bytes(a.mem_read(e,32)))
 # Simulate the visible widget remaining stale while the saved setting advances.
 k=P+0xbe0+ch*0xd98+0x8f0
-call(u,0x8127b84,k,0x1ae,(-80000)&0xffffffff,1)
+call(u,0x81282bc,k,0x1ae,(-80000)&0xffffffff,1)
 def lines():
  call(u,S['gate_diag_lines'],TEXT)
  return [bytes(u.mem_read(TEXT+i*54,54)).split(b'\0')[0].decode() for i in range(4)]
@@ -28,7 +28,7 @@ check('U-80.0 S-90.0' in rows[1],'diagnostic does not confuse displayed widget w
 check('T-90.0 RX1 Q2 G100%' in rows[2],'audio row decodes independently produced M7 threshold/event/sequence/gain')
 check('L-56.0 R-61.0 ENV-56.0' in rows[3],'detector input formatting matches known stereo amplitudes')
 # Independent UI, model, DSP differences remain visible rather than normalized.
-call(u,0x8120264,APP+0xc08+ch*0x30,0x1ae,(-70000)&0xffffffff)
+call(u,0x8120878,APP+0xc08+ch*0x30,0x1ae,(-70000)&0xffffffff)
 rows=lines();check('U-80.0 S-70.0' in rows[1] and 'T-90.0' in rows[2],'widget, saved setting and audio-processor threshold can show three different values')
 seq=u32(u,e+4);w32(u,e+4,seq|1)
 check('WAIT' in lines()[2],'in-progress odd snapshot is rejected')
@@ -48,10 +48,10 @@ for i in range(150):gblock(a,[amp]*32,[right]*32,ch=ch)
 u.mem_write(e,bytes(a.mem_read(e,32)))
 check('TOFF' in lines()[2] and lines()[3]=='IN -- (GATE OFF)','Off readback explicitly distinguishes unavailable input telemetry')
 # UI event counters and requested/actual parameter IDs.
-setup(0,0,-60000);clock[0]+=1000;w32(u,0x3001eb3c,clock[0])
-u.mem_write(TMP,struct.pack('<6I',0x32,0x8148664,0,0,160,0));call(u,S['gate_mix_event'],P,TMP)
+setup(0,0,-60000);clock[0]+=1000;w32(u,0x3001ef04,clock[0])
+u.mem_write(TMP,struct.pack('<6I',0x32,0x8148d20,0,0,160,0));call(u,S['gate_mix_event'],P,TMP)
 check(u32(u,U+4)==1 and u32(u,U+8)==1 and u32(u,U+12)==1,'MIXER global input, Gate branch and local Gate commit counted separately')
-u.mem_write(TMP,struct.pack('<6I',0x6e,0x8148664,0,0x1ae,(-50000)&0xffffffff,0));call(u,S['gate_track_local'],T,TMP)
+u.mem_write(TMP,struct.pack('<6I',0x6e,0x8148d20,0,0x1ae,(-50000)&0xffffffff,0));call(u,S['gate_track_local'],T,TMP)
 check(u32(u,U+16)==1,'TRACK local Gate edits counted independently')
 for db in (-100,-80,-61,-56,-48,-20,0,6):
  u.reg_write(UC_ARM_REG_S0,struct.unpack('<I',struct.pack('<f',10**(db/20)))[0]);raw=call(u,S['gate_diag_db']);v=struct.unpack('<i',struct.pack('<I',raw))[0]

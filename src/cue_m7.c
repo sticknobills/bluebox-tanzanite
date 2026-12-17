@@ -12,7 +12,7 @@
 #define CUE_SRC_ID 0x178u   /* aux1source: 0 CUE, 1 MAIN, 2 AUTO (Cobalt) */
 #define CUE_AUTO 2
 #define CUE_HOLD 4800u      /* 100 ms at 48 kHz before falling back to Main */
-#define MIXER_VT 0x0806af2cu
+#define MIXER_VT 0x0806b8ccu
 /* shown: tracks with cue on; inputs: tracks with an input selected. */
 struct cue_state {uint32_t magic;int32_t src;uint32_t hold;uint8_t *mixer;uint32_t shown,inputs,seq;};
 #define CUE ((struct cue_state *)0x38800660u)
@@ -27,12 +27,12 @@ struct cue_event {uint8_t type,pad[7];uint32_t target;uint16_t id,pad2;int32_t v
 #define STRIPS 0xe68u
 #define STRIP0 0x20u
 #define STRIP_SIZE 0x130u
-#define cue_native ((unsigned (*)(uint8_t *,void *))0x0804e21du)
-#define cue_mixer_native ((unsigned (*)(uint8_t *,void *))0x0804fbadu)
-#define cue_queue ((void *(*)(void *,unsigned))0x080532d5u)
-#define cue_next ((int (*)(void *,unsigned,void *))0x0804e1b9u)
-#define cue_frames ((unsigned (*)(void *))0x0804cd41u)
-#define cue_bus_at ((void *(*)(void *,unsigned))0x0805331du)
+#define cue_native ((unsigned (*)(uint8_t *,void *))0x0804e3adu)
+#define cue_mixer_native ((unsigned (*)(uint8_t *,void *))0x0804fd5du)
+#define cue_queue ((void *(*)(void *,unsigned))0x080534adu)
+#define cue_next ((int (*)(void *,unsigned,void *))0x0804e349u)
+#define cue_frames ((unsigned (*)(void *))0x0804ced1u)
+#define cue_bus_at ((void *(*)(void *,unsigned))0x080534f5u)
 
 /* Phones Src list for the M4 settings page (stock: CUE, MAIN). */
 const char *const cue_phones_names[3]={"CUE","MAIN","AUTO"};
