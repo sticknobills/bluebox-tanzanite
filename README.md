@@ -60,7 +60,7 @@ Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 ## Install
 
 1. Download the official desktop **1.5.5** firmware from 1010music.
-2. Open the patcher page. Nothing is uploaded: the page works on your file inside your browser.
+2. Open the [patcher page](https://sticknobills.github.io/bluebox-tanzanite/). Nothing is uploaded: the page works on your file inside your browser.
 3. Drop the official BLUEBOX.BIN on the page. Any other file is refused.
 4. Select **Verify and prepare download**.
 5. Keep a copy of the official file, and back up your SD card. Copy the new BLUEBOX.BIN to the root of the card.
