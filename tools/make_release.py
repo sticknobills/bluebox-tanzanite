@@ -281,7 +281,7 @@ for at in (0x08125374,0x081254e8,0x0812559c):
 add('CommitRecording SendHasTakes call: has takes only on change',0x08124f46,branch(0x08124f46,0x081236bc),branch(0x08124f46,symbols(4)['ht_send']))
 add('PlaceTakes has takes send: recorded for the filter',0x08123b76,branch(0x08123b76,0x08108b08),branch(0x08123b76,symbols(4)['ht_place']))
 # The patch list holds only what is written, never the original bytes: the checksum of the whole file proves them.
-manifest=dict(name='Tanzanite for 1010music bluebox desktop',version='0.1.0-alpha.2',firmware='desktop 1.5.5',size=len(stock),stock_sha256=STOCK_HASH,patched_sha256=hashlib.sha256(patched).hexdigest(),patches=[{k:v for k,v in p.items() if k!='old'} for p in patches],symbols={str(c):symbols(c) for c in [7,4]})
+manifest=dict(name='Tanzanite for 1010music bluebox desktop',version='0.1.0-alpha.3',firmware='desktop 1.5.5',size=len(stock),stock_sha256=STOCK_HASH,patched_sha256=hashlib.sha256(patched).hexdigest(),patches=[{k:v for k,v in p.items() if k!='old'} for p in patches],symbols={str(c):symbols(c) for c in [7,4]})
 manifest['symbols']['gate7']=ngs
 manifest['symbols']['pcm4']=PC
 # The knob conversion table must equal the native palette 0..33.

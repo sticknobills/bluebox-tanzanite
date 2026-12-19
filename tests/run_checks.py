@@ -3,7 +3,9 @@ Usage: python3 tests/run_checks.py /path/to/original/BLUEBOX.BIN [--browser]
 Requires the packages in tests/requirements.txt, Node.js and a host C compiler.
 --browser also runs test_browser.cjs (needs the playwright Node package).
 """
-import concurrent.futures,os,pathlib,subprocess,sys,tempfile
+import concurrent.futures,importlib.util,os,pathlib,subprocess,sys,tempfile
+missing=[m for m in ('unicorn','capstone') if not importlib.util.find_spec(m)]
+if missing:raise SystemExit('NOT STARTED: '+sys.executable+' has no '+', '.join(missing)+': every check would fail for that reason. Use a Python with the packages in tests/requirements.txt.')
 root=pathlib.Path(__file__).resolve().parents[1]
 stock=str(pathlib.Path(sys.argv[1]).resolve())
 commands={p.name:[sys.executable,str(p),stock] for p in sorted((root/'tests').glob('test_*.py'))}

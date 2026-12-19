@@ -77,6 +77,7 @@ _Static_assert(__builtin_offsetof(struct pc_transport,bank)==0x18 && __builtin_o
 #define PC_MENU_ADD ((void (*)(void *,const char *,unsigned,unsigned))0x0813e461u)
 #define PC_KP_SET ((void (*)(void *,const char *))0x0813d165u)
 #define PC_KP_GET ((int (*)(void *,char *))0x0813d249u)
+#define PC_CYCLES (*(volatile uint32_t *)0xe0001004u) /* this processor's cycle counter, 199.68 MHz; stock reads it but never starts it: 0 on the unit until sc_boot does (2026-12-19) */
 #define PC_UI_NOW (*(volatile uint32_t *)0x3001ef04u) /* native UI millisecond clock */
 #define PC_PAGE (PC_SESSION[0x739a]) /* current page (0x08122b08 bookkeeping) */
 /* 0x73d6 record requested, 0x73d7 recording (start 0x08123cc0; both cleared on stop and by LoadBank) */
@@ -300,6 +301,7 @@ static void pc_page_left(void);
 static void pc_autosave(int busy);
 static void pc_band_refresh(uint32_t now);
 static void pc_list_scroll(uint32_t now);
+static void pc_bpm(uint32_t now);
 static void mo_main(uint32_t now);
 #define MO_TO_USB 1u /* dump targets */
 #define MO_TO_DIN 2u
@@ -372,6 +374,7 @@ void pc_main(void *inputs) {
     pc_autosave(PC_RECORDING || pc_loading() || t->phase || (s->want&PC_MSG));
     pc_band_refresh(now);
     pc_list_scroll(now);
+    pc_bpm(now);
     mo_main(now);
 }
 /* Load event 0x18 then shows MIXER (0x08126562). After a PC load, show the
@@ -919,6 +922,13 @@ struct sc_bank {
     uint32_t ml_touch,ml_touch_at,ml_sig,ml_play,ml_play_at,ml_sel; /* ml_sel: the pad note 102 pressed + 1 */
     struct ml_pk {uint32_t key,at;uint8_t last,sent,seen,on;} ml_pk[128+1+16]; /* pickup, per stock map slot, the fader, the levels */
     uint32_t pg_map,pg_map_at; /* the bar touched in learn mode, and when: learn or un-map on release, as stock */
+    /* Incoming MIDI clock (pc_bpm, 2026-12-19). ck_n ticks taken since
+     * start-up, ck_t the cycle count at the last (both from the IRQ); ck_hn,
+     * ck_ht the same at the last ck_k looks; ck_at the last look; ck_x the
+     * tempo shown, in 1/100 BPM, 0: stock's own number shows. Last in the
+     * struct: the emulator checks count from its start. */
+    volatile uint32_t ck_n,ck_t;
+    uint32_t ck_hn[8],ck_ht[8],ck_k,ck_at,ck_x;
 };
 struct sc_ptr {uint32_t magic;struct sc_bank *bank;};
 #define SC_PTR ((volatile struct sc_ptr *)0x38800fd0u)
@@ -993,6 +1003,9 @@ static void sc_boot(void) {
      * loop on the unit: a key field held a leftover value; the emulator's
      * memory starts at zero, lesson). */
     {volatile uint32_t *w=(volatile uint32_t *)b;for(unsigned i=0;i<sizeof *b/4u;i++)w[i]=0;}
+    /* Start this processor's cycle counter (pc_bpm), as stock does on the audio one: trace on, then the counter. */
+    *(volatile uint32_t *)0xe000edfcu|=1u<<24;
+    *(volatile uint32_t *)0xe0001000u|=1u;
     b->n=0;b->used=0;b->current=0;b->recall=0;b->cursor=0;b->want=0;b->spare=0;
     b->sel_scene=1;b->sel_save=1;b->sel_bank=0;b->bank_hash=0;b->page=0;
     b->abtn=0;b->held_since=0;b->hold_done=0;b->toast=0;b->toast_until=0;
@@ -2300,10 +2313,57 @@ int mo_next(uint8_t *port,uint8_t *msg,uint8_t *src) {
         }
         if(!b)return 1;
         if(msg[4]==3u && !ml_irq(b,msg)){mo_thru(b,msg,from>=3u);continue;} /* pickup: not yet at the control's value */
-        if(msg[4] && mo_clock(msg[0]) && !mo_clock_ok(b,from))continue;
+        if(msg[4] && mo_clock(msg[0])){
+            if(!mo_clock_ok(b,from))continue;
+            if(msg[0]==0xf8u){b->ck_t=PC_CYCLES;b->ck_n++;}
+        }
         mo_thru(b,msg,from>=3u);
         return 1;
     }
+}
+/* BPM on project settings (PROJ > B) while MIDI clock comes in (the owner,
+ * 2026-12-19): the clock's tempo with one decimal, in place of stock's number
+ * (the setting, whole, which no clock changes). Runs only while that page
+ * shows, about twice a second. The ticks' times are 1.2 ms apart at best (the
+ * MIDI timer), so the tempo is taken over up to 4 s of them; a change of over
+ * 1.5 % starts again from the last half second. Under 0.08 BPM the number
+ * stays. No tick for half a second: stock's number is back. The row: its
+ * editor at +0x38, the value's text at +0x9c of that [read: UIParamList::
+ * FindRow, UIParamRow::Bind, UIParamEditor::FormatValue]. */
+#define PC_BPM_ID 0x85u
+#define PC_FIND_ROW ((int (*)(void *,unsigned,uint8_t **))0x0813e0e5u)
+#define PC_FORMAT_VALUE ((void (*)(void *))0x0813b709u)
+static uint32_t pc_tempo(uint32_t ticks,uint32_t cycles) { /* 1/100 BPM: 60 s, 24 ticks a beat */
+    return cycles ? (uint32_t)((float)ticks*(250.0f*199680000.0f)/(float)cycles+0.5f) : 0u;
+}
+static uint32_t pc_apart(uint32_t a,uint32_t b) {return a>b ? a-b : b-a;}
+static void pc_bpm(uint32_t now) {
+    struct sc_bank *b=sc_bank();
+    uint8_t *edit=pc_app_view(0x1e978u,PC_EDIT_VT),*row=0;
+    if(!b || !edit)return;
+    if(*(uint32_t *)(PC_APP+0x2b4u)!=(uint32_t)edit || *(uint16_t *)(edit+0xa3e0u)!=PC_CELL_PROJSET){b->ck_k=0;b->ck_x=0;return;}
+    if(now-b->ck_at<1000u)return; /* of a count of 2,000 a second on the unit */
+    b->ck_at=now;
+    if(!PC_FIND_ROW(edit+0x9c8u,PC_BPM_ID,&row) || !row)return;
+    uint32_t n,t,k=b->ck_k;
+    do{n=b->ck_n;t=b->ck_t;}while(n!=b->ck_n);
+    if(!n || PC_CYCLES-t>99840000u || (k && n==b->ck_hn[k-1u])){ /* no clock now */
+        if(b->ck_x){PC_FORMAT_VALUE(row+0x38u);b->ck_x=0;}
+        b->ck_k=0;
+        return;
+    }
+    if(!k){b->ck_hn[0]=n;b->ck_ht[0]=t;b->ck_k=1;return;}
+    uint32_t last=pc_tempo(n-b->ck_hn[k-1u],t-b->ck_ht[k-1u]),x=pc_tempo(n-b->ck_hn[0],t-b->ck_ht[0]);
+    if(pc_apart(last,x)>x/64u){b->ck_hn[0]=b->ck_hn[k-1u];b->ck_ht[0]=b->ck_ht[k-1u];k=1;x=last;}
+    if(k==8u){k=7u;for(unsigned i=0;i<k;i++){b->ck_hn[i]=b->ck_hn[i+1u];b->ck_ht[i]=b->ck_ht[i+1u];}}
+    b->ck_hn[k]=n;b->ck_ht[k]=t;b->ck_k=k+1u;
+    if(!b->ck_x || pc_apart(x,b->ck_x)>=8u)b->ck_x=x;
+    if(b->ck_x<1000u || b->ck_x>99900u)return; /* not a tempo */
+    char s[8];
+    uint32_t v=(b->ck_x+5u)/10u;
+    char *d=pc_num(s,v/10u);
+    *d++='.';*d++=(char)('0'+v%10u);*d=0;
+    ((int (*)(void *,const char *))0x0814051bu)(row+0x38u+0x9cu,s);
 }
 /* One source moves one control, as stock: key's other uses go. keep: the
  * target that keeps it (0-31 a pad or level, 32 the fader, 33 a stock one). */

@@ -1,6 +1,6 @@
 # Tanzanite manual
 
-For Tanzanite 0.1.0-alpha.2 on the 1010music bluebox desktop, firmware 1.5.5.
+For Tanzanite 0.1.0-alpha.3 on the 1010music bluebox desktop, firmware 1.5.5.
 
 This manual covers what Tanzanite adds and changes. For everything the bluebox already does (tracks, mixer, EQ, recording takes, projects), see the official bluebox manual from 1010music.
 
@@ -9,14 +9,13 @@ This manual covers what Tanzanite adds and changes. For everything the bluebox a
 1. Welcome
 2. Set up and install
 3. Overview: the screens
-4. Quick start
-5. Pads view
-6. Mixer and effects
-7. Crossfader scenes
-8. MIDI Settings
-9. Global settings
-10. Differences from the stock bluebox
-11. What comes from the blackbox
+4. Pads view
+5. Mixer and effects
+6. Crossfader scenes
+7. MIDI Settings
+8. Global settings
+9. Differences from the stock bluebox
+10. What comes from the blackbox
 
 ## 1. Welcome
 
@@ -31,7 +30,7 @@ More is in development: a DAW-style arranger and new effects. Tanzanite is built
 * A computer with a modern web browser, to make your Tanzanite file.
 * An SD card, backed up.
 
-**This is an alpha.** It is complete enough to play. Some rough edges remain, and known issues are listed in the CHANGELOG. Back up your card before you install, and keep the official firmware file.
+**This is an alpha.** It is complete enough to play. Some rough edges remain. Back up your card before you install, and keep the official firmware file.
 
 ## 2. Set up and install
 
@@ -50,11 +49,7 @@ Tanzanite is not a download of firmware. You make your Tanzanite file from your 
 2. Copy the new BLUEBOX.BIN to the root of the card.
 3. Put the card in the bluebox.
 4. Hold **A** while you switch the bluebox on. Release it at "Bluebox Installer".
-5. When it starts, open **TOOLS**. The middle of the header reads **Tanz a2**; the right of the header still reads 1.5.5.
-
-#### Update from alpha 1
-
-Alpha 2 is made from the official 1.5.5 file, not 1.5.2. Make a new file and install it the same way. Projects and pads load as before. Scenes saved in alpha 1 load as scenes with every control locked (chapter 7).
+5. When it starts, open **TOOLS**. The middle of the header reads **Tanz a3**; the right of the header still reads 1.5.5.
 
 #### Go back to the official firmware
 
@@ -77,9 +72,10 @@ Tanzanite uses the bluebox's buttons and pages. What changes:
 | TRACK | Adds the GATE knob. |
 | MIXER | Adds the Gate sends row and Gate meters. |
 | MAIN, B | Adds master saturation and Phones Src AUTO. |
+| PROJ, B | BPM shows the tempo of incoming MIDI clock, with one decimal. |
 | PROJ, PROJ again | The Scenes page. |
-| A or B, held | Locks controls into scene A or B (chapter 7). |
-| TOOLS | MIDI Settings; the header shows Tanz a2. |
+| A or B, held | Locks controls into scene A or B (chapter 6). |
+| TOOLS | MIDI Settings; the header shows Tanz a3. |
 | Header bar | Three thin meters right of the clock: streams, compressor, CPU. |
 
 #### Pads view screens
@@ -98,33 +94,19 @@ Tanzanite uses the bluebox's buttons and pages. What changes:
 
 **Messages.** Tanzanite's messages appear in one grey box over the page and close by themselves after 2 seconds. The page stays usable under them.
 
-## 4. Quick start
-
-Record a loop into a pad and play over it.
-
-1. Plug a synth or drum machine into an input, and set a track to that input as on the stock bluebox (say track 3).
-2. Set the tempo in PROJ, or send MIDI clock.
-3. Press **EDIT**. Pads view opens.
-4. Touch an empty pad, then press **A**. The Load and Record screen opens and arms the pad.
-5. Set **Track** to 3. Leave Length on Custom and Rec Quant on 1 bar.
-6. Press **PLAY**, then **REC**. Recording starts at the next bar.
-7. Play a few bars and press **REC** again: the recording ends at the next bar, and the pad loops it at once.
-8. Press **B** or **EDIT** to return to the grid.
-9. Touch the pad to stop it at the next bar.
-
-## 5. Pads view
+## 4. Pads view
 
 Pads view is a 4 × 4 grid of pads for playing and recording loops, as on the 1010music blackbox. Each pad holds one audio file and plays it through one of the bluebox's tracks, so the track's EQ, compressor, gate, effect sends and fader all shape the sound.
 
 Pads view's screens, settings and names follow the blackbox's Pads workflow. For blackbox users, this chapter notes where Pads view differs. It also explains Pads view in full for anyone new to the blackbox workflow.
 
-### 5.1 Open Pads view
+### 4.1 Open Pads view
 
 * Press **EDIT**. Pads view opens.
 * Press **EDIT** again for the bluebox's Edit page (the multitrack recorder). Press **EDIT** once more to return to Pads view.
 * In any pad screen, **EDIT** returns to the pads.
 
-### 5.2 The Pads screen
+### 4.2 The Pads screen
 
 | Part | What it shows |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
@@ -133,8 +115,8 @@ Pads view's screens, settings and names follow the blackbox's Pads workflow. For
 | The selected pad | Filled in the accent colour. |
 | The strip along a pad's bottom | White outline: waiting to start. Blue: playing, filling as it plays. Black: waiting to stop. |
 | A red outline | The pad is armed to record, or recording. |
-| The right-hand panel | The selected pad's level, the clipboard, or ARM and LOAD (5.4). |
-| The header bar | The stream meter, left of the compressor and CPU meters (5.12). |
+| The right-hand panel | The selected pad's level, the clipboard, or ARM and LOAD (4.4). |
+| The header bar | The stream meter, left of the compressor and CPU meters (4.12). |
 
 #### Knobs on the Pads screen
 
@@ -150,16 +132,30 @@ Pads view's screens, settings and names follow the blackbox's Pads workflow. For
 * Touch a loaded pad to select it and play it.
 * Touch an empty pad to select it.
 
-### 5.3 Load a pad
+### Quick start
+
+Record a loop into a pad and play over it.
+
+1. Plug a synth or drum machine into an input, and set a track to that input as on the stock bluebox (say track 3).
+2. Set the tempo in PROJ, or send MIDI clock.
+3. Press **EDIT**. Pads view opens.
+4. Touch an empty pad, then press **A**. The Load and Record screen opens and arms the pad.
+5. Set **Track** to 3. Leave Length on Custom and Rec Quant on 1 bar.
+6. Press **PLAY**, then **REC**. Recording starts at the next bar.
+7. Play a few bars and press **REC** again: the recording ends at the next bar, and the pad loops it at once.
+8. Press **B** or **EDIT** to return to the grid.
+9. Touch the pad to stop it at the next bar.
+
+### 4.3 Load a pad
 
 1. Select an empty pad.
 2. Press **A**. The Load and Record screen opens.
 3. Touch **Load**. The file browser opens in the last folder you used, or in the root Samples folder the first time.
 4. Turn any knob to choose a file. Touch **Load**.
 
-The pad takes the file, and the Waveform screen opens (5.7). Press **B** or **EDIT** to return to the pads.
+The pad takes the file, and the Waveform screen opens (4.7). Press **B** or **EDIT** to return to the pads.
 
-**Change a pad's file.** Select the pad, press **A**, then touch the file name in the top bar. The browser opens in that file's folder with the file selected. Choose another and touch **Load**. The pad keeps its settings.
+**Change a pad's file.** Select the pad, press **A**, then touch the file name in the top bar. The browser opens in that file's folder with the file selected. Choose another and touch **Load**. The pad keeps its settings, unless the file holds its own (4.11, Settings in the file).
 
 **Quick Load.** To load a file without leaving the grid:
 
@@ -170,7 +166,7 @@ The pad takes the file, and the Waveform screen opens (5.7). Press **B** or **ED
 
 Files must be WAV, 48 kHz, 16-bit or 24-bit. Other files are refused when you load them.
 
-### 5.4 The right-hand panel
+### 4.4 The right-hand panel
 
 Turn the bottom-right knob to switch between three panels.
 
@@ -187,9 +183,9 @@ Turn the bottom-right knob to switch between three panels.
 
 Select the target pad with the knobs: a touch would also play it.
 
-**ARM and LOAD.** ARM arms the selected pad to record, or disarms it (5.8). LOAD is Quick Load (5.3).
+**ARM and LOAD.** ARM arms the selected pad to record, or disarms it (4.8). LOAD is Quick Load (4.3).
 
-### 5.5 Play pads
+### 4.5 Play pads
 
 As in the blackbox's Clip mode, a pad starts and stops in time with the clock. The **Quant Size** setting chooses the grid: None, 1/16, 1/8, 1/4, 1/2, 1 bar, 2, 4 or 8 bars. A new pad uses 1 bar.
 
@@ -206,9 +202,16 @@ As in the blackbox's Clip mode, a pad starts and stops in time with the clock. T
 
 **Excl Group.** As on the blackbox, pads in the same choke group (A to D) cannot be played together: if two in the same group are launched before a grid point, the one touched last starts. X means no group.
 
-**STOP.** The first STOP cuts every pad at once, including pads waiting to start or stop; nothing stays queued. A second STOP returns the playhead to bar 1, as on the stock bluebox.
+**STOP.** Playing pads stop at once and wait (white outline). At the next **PLAY** they start from their beginning. Pads that were already waiting go on waiting. A pad that was waiting to stop stops.
 
-### 5.6 Tracks, pads and the signal flow
+* To turn off a waiting pad, touch it. This works in every Launch Mode.
+* In an Excl Group, only the pad touched last goes on waiting.
+* A MIDI Stop does the same as STOP.
+* A second STOP returns the playhead to bar 1, as on the stock bluebox. The pads go on waiting.
+
+*(The blackbox stops every pad and leaves none waiting.)*
+
+### 4.6 Tracks, pads and the signal flow
 
 **Where pads sit.** Pads view sits inside each track's channel, after the track's input gain and before its EQ. A track's audio passes through the pad stage on its way to the rest of the channel:
 
@@ -218,7 +221,7 @@ Track input ─> Track gain ─> [ PADS ] ─> Track EQ ─> Compressor, gate �
 
 ![Signal flow: input, gain, PADS, EQ, compressor, gate and FX, fader](docs/img/signal-flow.svg)
 
-At the pad stage, the track's live audio is diverted. What continues down the channel is the playing pad, the live input, or both. **Rec Mon** decides how much of the live input passes through while a pad plays or records (5.8). Everything after the pad stage applies to both: EQ, compressor, gate, effect sends and fader.
+At the pad stage, the track's live audio is diverted. What continues down the channel is the playing pad, the live input, or both. **Rec Mon** decides how much of the live input passes through while a pad plays or records (4.8). Everything after the pad stage applies to both: EQ, compressor, gate, effect sends and fader.
 
 **Takes or pads.** Each track plays either its takes (the recordings on the Edit page) or its pads, never both.
 
@@ -238,7 +241,7 @@ Any track can hold pads, including a track with no input.
 
 Ride one against the other to blend or crossfade the live sound and the loop. The track's fader then sets the level of both together.
 
-### 5.7 The Waveform screen
+### 4.7 The Waveform screen
 
 Select a loaded pad and press **A**.
 
@@ -266,7 +269,7 @@ Press **A** for the pad's settings pages. Press **B** to go back.
 
 *Differs from the blackbox:* the blackbox's Clip pads have no Start and Length.
 
-### 5.8 Record into a pad
+### 4.8 Record into a pad
 
 You can record a track's input straight into a pad. The pad then loops what you recorded, in time.
 
@@ -321,7 +324,7 @@ Recordings go into the project's Samples folder, named like takes with a P: 03-B
 
 **Metronome.** With the bluebox's record metronome on, it clicks during a pad recording and its count-in.
 
-### 5.9 Pad settings
+### 4.9 Pad settings
 
 Select a pad, press **A** (twice on an empty pad). Touch the page names along the bottom to switch pages.
 
@@ -338,9 +341,9 @@ Select a pad, press **A** (twice on an empty pad). Touch the page names along th
 | Setting       | Values                                          |
 | ------------- | ----------------------------------------------- |
 | Loop Mode     | On: loops. Off: plays once.                     |
-| Beat Count    | Auto, 1–512 beats (5.10).                       |
+| Beat Count    | Auto, 1–512 beats (4.10).                       |
 | Quant Size    | None, 1/16, 1/8, 1/4, 1/2, 1, 2, 4, 8 bars.     |
-| Sync          | Slice, 1 bar, 1/2, 1/4, 1/8, 1/16, None (5.10). |
+| Sync          | Slice, 1 bar, 1/2, 1/4, 1/8, 1/16, None (4.10). |
 | Start, Length | As on the Waveform screen.                      |
 
 #### Conf
@@ -354,7 +357,7 @@ Select a pad, press **A** (twice on an empty pad). Touch the page names along th
 
 The grid icon, top left, picks another pad without leaving the page.
 
-### 5.10 Tempo: Sync and Beat Count
+### 4.10 Tempo: Sync and Beat Count
 
 Pads stay on the beat when the tempo changes. They are not time-stretched: the file is cut into steps, and each step starts on the beat at normal speed, as on the blackbox.
 
@@ -364,9 +367,9 @@ Pads stay on the beat when the tempo changes. They are not time-stretched: the f
 * A tempo change takes effect from the next step. *(The blackbox waits for the loop to restart.)*
 * With Sync None, the file plays to its end and restarts, not tied to the beat.
 
-The tempo comes from the project's BPM, or from MIDI clock.
+The tempo comes from the project's BPM, or from MIDI clock. While MIDI clock comes in, BPM in **PROJ, B** shows the clock's tempo with one decimal. Your own BPM setting stays as it is, and shows again when the clock ends.
 
-### 5.11 The file browser
+### 4.11 The file browser
 
 The browser opens from **Load**, from **LOAD** (Quick Load), and from a pad's file name.
 
@@ -384,8 +387,8 @@ Any knob moves the selection. Folders come first, then files A to Z.
 
 | Item        | Does                                                    |
 | ----------- | ------------------------------------------------------- |
-| Save        | Writes the pad's Beat Count into its own file.          |
-| Save As     | Saves a copy under a new name; asks before overwriting. |
+| Save        | Writes the pad's settings into its own file.            |
+| Save As     | Saves a copy under a new name, with the pad's settings; asks before overwriting. |
 | Trim        | Cuts the file to the pad's Start and Length.            |
 | Normalize   | Raises the whole file so its loudest peak is at −1 dB.  |
 | Rename      | Renames a file or folder. Pads using the file follow.   |
@@ -395,6 +398,15 @@ Any knob moves the selection. Folders come first, then files A to Z.
 | Copy, Paste | Copies a file or folder to another folder.              |
 
 Greyed items do not apply to what is selected.
+
+**Settings in the file.** Save, Save As, Trim and Normalize store these pad settings in the WAV file: Loop Mode, Quant Size, Sync, Beat Count, Fade In, Fade Out, Start and Length. After Trim, Start and Length are the whole new file.
+
+* Loading the file into any pad brings these settings back. A file without them changes none of the pad's settings, except that Start and Length go back to the whole file.
+* Level, Launch Mode, Track, Excl Group and Rec Mon stay the pad's own.
+* A project keeps its own pad settings: loading a project does not read them from the files. Nor does pasting a pad.
+* Save As stores the pad's settings only for the selected pad's own file. Any other file is copied as it is.
+
+**If a file action fails**, the message shows an error number. Number 1 is a card error: try again, and check the card if it comes back. Please include the number when you report a problem.
 
 * **Folders:** deleting one asks first, and warns if it holds files other than WAV. Samples, Projects, project folders, their Samples folders and any folder the loaded project uses cannot be deleted.
 * **Takes:** a file used by a take cannot be renamed or deleted.
@@ -414,7 +426,7 @@ Projects/<name>/      the project, its takes as on the stock bluebox
 * **Pack** copies every pad file from outside the project into its Samples folder, points the pads at the copies, and saves.
 * **Clean** deletes WAV files in the project folder that no pad or take uses.
 
-### 5.12 Streams
+### 4.12 Streams
 
 The bluebox plays pads and takes from the SD card. Pads view allows **12 streams** at once: a mono file is 1, a stereo file 2. Pads playing or waiting, pads recording and takes playing on the Edit page all count towards this limit. Live inputs do not count.
 
@@ -424,14 +436,14 @@ If the card falls behind, a message says why (Card overload, Card read error, Ca
 
 REC on a pad is refused when less than 256 MB is free on the card (Card almost full).
 
-### 5.13 Pads and projects
+### 4.13 Pads and projects
 
 * Pads are saved with the project, when you save it. Nothing is saved automatically.
 * Loading a project empties the pads and loads its own, stopped.
 * A new project starts with no pads.
 * A pad whose file is missing shows missing.
 
-## 6. Mixer and effects
+## 5. Mixer and effects
 
 #### FX1 delay modes
 
@@ -526,7 +538,7 @@ MAIN → B → **Phones Src** → **AUTO**: the phones play the cue mix while an
 
 Three thin bars right of the clock, left to right:
 
-* **Streams:** how many of the 12 card streams are in use (Pads view, 5.12).
+* **Streams:** how many of the 12 card streams are in use (Pads view, 4.12).
 * **Compressor:** the master compressor's gain reduction. Half height is 10 dB, full height 40 dB. A matching strip runs along MAIN → B → Thresh, with marks at 5, 10 and 20 dB.
 * **CPU:** green to 70 %, amber to 90 %, red above. A white mark shows the recent peak.
 
@@ -534,7 +546,7 @@ Three thin bars right of the clock, left to right:
 
 Long overdubs no longer stop with an error because the card falls behind. The audio is unchanged.
 
-## 7. Crossfader scenes
+## 6. Crossfader scenes
 
 #### What a scene is
 
@@ -577,7 +589,7 @@ A short press of A or B keeps its usual job. A control turned with no button hel
 
 **Sleep** is now A and B held together.
 
-## 8. MIDI Settings
+## 7. MIDI Settings
 
 Open **TOOLS → MIDI Settings** with a touch, A or B. B or TOOLS goes back.
 
@@ -635,7 +647,7 @@ With **Pad Record** On:
 
 The PROJ list marks the loaded project with *.
 
-## 9. Global settings
+## 8. Global settings
 
 **Colours.** Tanzanite uses the stock bluebox colours.
 
@@ -643,21 +655,22 @@ The PROJ list marks the loaded project with *.
 
 **Settings Tanzanite saves.** Pads are saved in the project (pads.txt in the project folder). Scenes, the crossfader and learned pads are saved in the project file. Bank # and MIDI Settings are saved with the bluebox's settings.
 
-## 10. Differences from the stock bluebox
+## 9. Differences from the stock bluebox
 
 | Area | Stock | Tanzanite |
 | ------------ | ------------------------------------------- | --------------------------------------------------------------------------- |
 | EDIT | Opens the Edit page; EDIT again or B opens the takes browser | Opens Pads view; EDIT again the Edit page; B there opens the takes browser |
-| Tracks | Play their takes | Play their takes or their pads (5.6) |
+| Tracks | Play their takes | Play their takes or their pads (4.6) |
 | Effects | Delay and reverb | Six delay modes, Gazer reverb, a gate per track, master saturation |
 | Header | Clock | Stream, compressor and CPU meters |
 | PROJ again | Nothing | Opens the Scenes page |
 | A and B | Act when pressed | Act when released; held, they lock controls into a scene. Sleep is A and B held together (stock: B held) |
 | MIDI | Learn for mixer controls | Adds crossfader and pad learn, pad notes, Pickup, Program Change, Bank Select, MIDI thru, clock source |
+| BPM with MIDI clock | Shows the setting | Shows the clock's tempo |
 | Overdubs | May stop on long takes | Fixed |
 | Card folders | Projects | Adds Samples/ and each project's Samples/ |
 
-## 11. What comes from the blackbox
+## 10. What comes from the blackbox
 
 Pads view follows the 1010music blackbox's Pads workflow: the 4 × 4 grid, the Load and Record screen, the Waveform screen, the settings and their names, launch modes, quantize, RecToPlay, Rec Mon, Sync and Beat Count, the clipboard, the file browser and the File menu.
 

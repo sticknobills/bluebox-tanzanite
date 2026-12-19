@@ -176,8 +176,8 @@ static void wave_card(struct pv_ui *u) {                     /* card task, every
         unsigned got = 0;
         if (F_OPEN(u->fil_p, path, FA_READ)) return;
         u->pk_open = 1;
-        if (F_READ(u->fil_p, u->pk_buf, PK_PIECE, &got) || got < 44u) { F_CLOSE(u->fil_p); u->pk_open = 0; return; }
-        const uint8_t *b = u->pk_buf;
+        if (F_READ(u->fil_p, CARD_BUF, PK_PIECE, &got) || got < 44u) { F_CLOSE(u->fil_p); u->pk_open = 0; return; }
+        const uint8_t *b = (const uint8_t *)CARD_BUF;
         uint32_t ch = 0, bits = 0, doff = 0, dlen = 0;
         if (pk_le(b, 4) == 0x46464952u && pk_le(b + 8, 4) == 0x45564157u)
             for (unsigned o = 12; o + 8u <= got;) {
@@ -205,10 +205,11 @@ static void wave_card(struct pv_ui *u) {                     /* card task, every
     if ((PV_METERS->card & 1u) || (a->magic == PV_MAGIC && a->recording) || u->job.req != u->job.done) return;   /* yields */
     for (unsigned k = 0; k < PK_READS && u->pk_left && u->pk_fill < u->pk_bins; k++) {
         unsigned got = 0;
-        uint32_t want = u->pk_left < PK_PIECE ? u->pk_left : PK_PIECE;
-        if (F_READ(u->fil_p, u->pk_buf, want, &got) || !got) { u->pk_left = 0; break; }
+        uint32_t pc = job_pieces() > 2u ? 8u * PK_PIECE : PK_PIECE;   /* 2026-12-19: 32 KB while nothing plays */
+        uint32_t want = u->pk_left < pc ? u->pk_left : pc;
+        if (F_READ(u->fil_p, CARD_BUF, want, &got) || !got) { u->pk_left = 0; break; }
         uint32_t m = got < u->pk_left ? got : u->pk_left;
-        pk_feed(u, u->pk_buf, m);
+        pk_feed(u, (const uint8_t *)CARD_BUF, m);
         u->pk_left -= m;
     }
     if (!u->pk_left || u->pk_fill >= u->pk_bins) {

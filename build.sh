@@ -8,6 +8,24 @@ NM=${ARM_NM:-arm-none-eabi-nm}
 # CPULOG=1 ./build.sh: a test build with the CPU log (one line a second to the card while the transport runs);
 # releases have none (2026-12-11).
 CPULOG_FLAG=$( [ "${CPULOG:-0}" = 1 ] && echo -DTANZ_CPULOG=1 || echo -DTANZ_CPULOG=0 )
+# The name on the Tools page (2026-12-17). RELEASE=1: the release name in src/build_label.h; refused from uncommitted
+# code or with the CPU log. Otherwise the first 7 characters of the commit, with "c" after them for the CPU log, or
+# "unsaved" from uncommitted code (the card tool refuses that one). Commit first, then build. The files the build
+# itself writes do not count as uncommitted code.
+rm -f build/label.txt                       # written again only when the build ends
+if git rev-parse HEAD >/dev/null 2>&1; then
+  DIRTY=$(git status --porcelain --untracked-files=all -- src tools build.sh)
+  COMMIT=$(git rev-parse HEAD | cut -c1-7)
+else DIRTY="(not a git copy)"; COMMIT=; fi
+if [ "${RELEASE:-0}" = 1 ]; then
+  [ -z "$DIRTY" ] || { echo "RELEASE=1 refused: uncommitted code:"; echo "$DIRTY"; exit 1; }
+  [ "${CPULOG:-0}" = 1 ] && { echo "RELEASE=1 refused: the CPU log is on"; exit 1; }
+  LABEL=$(sed -n 's/^#define BUILD_LABEL "\(.*\)"$/\1/p' src/build_label.h)
+elif [ -n "$DIRTY" ]; then LABEL=unsaved
+elif [ "${CPULOG:-0}" = 1 ]; then LABEL=${COMMIT}c
+else LABEL=$COMMIT; fi
+[ -n "$LABEL" ] || { echo "no build name"; exit 1; }
+echo "Build name on the Tools page: $LABEL"
 # Hot DSP loops (tape_fast_m7.c, dsp_fast_m7.c) build at -O2; all other M7
 # code stays at -Os. No fast-math: float semantics are unchanged.
 M7_FLAGS="-mcpu=cortex-m7 -mfpu=fpv5-d16 -mthumb -mfloat-abi=hard -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror"
@@ -16,7 +34,7 @@ for core in 7 4; do
   "$CC" -mcpu="cortex-m$core" -mfpu="$FPU" -mthumb -mfloat-abi=hard -Os \
     -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
     -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
-    $CPULOG_FLAG -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c"
+    "-DBUILD_LABEL=\"$LABEL\"" $CPULOG_FLAG -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c"
   "$OBJCOPY" -O binary -j .cave "build/cm$core.elf" "build/cm$core.bin"
   "$NM" "build/cm$core.elf" > "build/cm$core.symbols"
 done
@@ -88,4 +106,5 @@ done
 "$NM" build/usbh4.elf > build/usbh4.symbols
 rm -f build/gr7_main.o build/gr7_fast.o build/delay7_main.o build/delay7_fast.o
 python3 tools/make_release.py "$@"
+echo "$LABEL" > build/label.txt
 if [ "${CPULOG:-0}" = 1 ]; then echo "CPULOG=1 test build: ledger check skipped (the ledger records the release layout)"; else python3 tools/ledger.py check; fi

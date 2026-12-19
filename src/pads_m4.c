@@ -21,8 +21,8 @@
  *     clip light at its top), with the CHANNELS box under it (two taps start the card-streaming test); or the
  *     clipboard CUT, COPY, PSTE, CLR. Arrangement is a column on the Edit
  *     page.
- *   STOP on the front panel cuts every pad, also pads waiting to start or stop; nothing stays queued
- *     (blackbox). REC on the Pads page means pads, and is refused with a banner until phase 3; on every other
+ *   STOP on the front panel, or a MIDI Stop: playing pads stop and wait for the next PLAY, pads waiting to start go on
+ *     waiting; only a tap on the pad ends that (2026-12-19; the blackbox cuts them all). REC on the Pads page means pads, and is refused with a banner until phase 3; on every other
  *     page REC is stock (takes).
  * Pads stream their file from the card with the stock streamer (file job 7, stream ids 0x1F0-0x1FF). Settings,
  * starts, stops and commands go to the audio processor as set-parameter messages on node 18 (pads_shared.h).
@@ -125,6 +125,8 @@ __attribute__((noinline)) static uint32_t pv_tick(void) { return PV_TICK_MS(); }
 #define FA_WRITE 0x02u
 #define FA_CREATE_NEW 0x04u
 #define FA_CREATE_ALWAYS 0x08u
+#define FR_DISK_ERR 1
+#define FR_INVALID_OBJECT 9   /* the card was mounted again since the file was opened */
 #define FR_NO_FILE 4
 #define FR_NO_PATH 5
 #define FR_EXIST 8
@@ -181,6 +183,35 @@ extern void theme_knob_line(const int *a, const int *b, unsigned index, uint8_t 
 #define PAD_OPEN_MS 15000u         /* unit 2026-11-18: with 12 takes opening, 3 s failed every pad on a real card */
 #define SESSION ((uint8_t *)0x30017798u)
 #define STREAMER ((void *)0x3000abe8u)
+/* Stock's card driver counts its errors since start-up (new in 1.5.5) [read: SD_read 0x08104D2C, SD_write 0x08104E74,
+ * HAL_SD_ErrorCallback 0x081052F0]. Word numbers: */
+#define SD_STATS ((const volatile uint32_t *)0x30009ed4u)
+enum { SDS_RFAIL = 4, SDS_WFAIL, SDS_NOTREADY, SDS_NOANSWER, SDS_HAL = 9, SDS_CRC, SDS_TIMEOUT, SDS_OVERRUN, SDS_UNDERRUN,
+       SDS_RETRY = 34 };
+/* Stock's "the last transfer failed" mark: while set, its card driver gives a transfer one try, not two, and does not
+ * stop the one that hangs [read: SD_read]. Cleared before we try a failed job again. */
+#define SD_LAST_FAILED (*(volatile uint32_t *)0x30009ed0u)
+/* Stock's transfer buffer, 128 KB of internal memory, where all its own card transfers land [read: PcmStreamer's
+ * constructor, ReadBlock, WriteBlock: filled and emptied inside one call]. Card task only, and only inside one pass. Ours
+ * went to and from external memory, which the screen and both processors share: the card controller holds 64 bytes, has
+ * no flow control switched on, and 1.5.5 runs the card four times as fast as 1.5.2, so a wait for that memory can
+ * lose data and fail the transfer (inferred, 2026-12-18). On a 32-byte boundary. */
+#define CARD_BUF ((char *)((*(const uint32_t *)((const uint8_t *)STREAMER + 8) + 31u) & ~31u))
+/* Watchdog::PcmAlive: the card task is at work. Called between the tries of a bounded number of card calls: each can
+ * take 10 s on a card that does not answer, and the unit restarts after 15. */
+#define WATCHDOG_OBJ ((void *)0x3000a90cu)   /* [read: SDMgr::ProbeRoot] */
+#define CARD_ALIVE() ((void (*)(void *))0x08105f0bu)(WATCHDOG_OBJ)
+/* A play stream whose card file refuses every read: its file object keeps the error of one failed read (FatFs), or the
+ * card was mounted again since it was opened. Stock plays silence from then on. 88 bytes a stream in the streamer, the
+ * file object's address at +20 [read: PcmStreamer::ReadBlock, WaveFileFF::PullSamples, f_read 0x0811AAA0, validate]. */
+static int stream_dead(unsigned sid) {
+    uint16_t slot = SC_SLOT_OF((void *)0x30044270u, sid);
+    if (slot >= 64u) return 0;
+    const uint8_t *f = *(const uint8_t *const *)((const uint8_t *)STREAMER + slot * 88u + 20u);
+    if (!f) return 0;
+    const uint8_t *vol = *(const uint8_t *const *)f;          /* 0: not open */
+    return vol && (f[49] || *(const uint16_t *)(f + 4) != *(const uint16_t *)(vol + 6));
+}
 #define CACHE ((volatile uint8_t *)0x30044270u)
 #define SC_DESC(k) (CACHE + 4u + (uint32_t)(k) * 0x18u)   /* cache block descriptors (StreamCache::Block) */
 #define MBOX_HOLDER (*(volatile uint32_t *)0x3000a930u)
@@ -216,11 +247,13 @@ enum { V_GRID, V_BROWSE, V_SETTINGS, V_LOADREC, V_FILE_UNUSED, V_PICK, V_WAVE };
 /* 2c: what the keyboard and the confirmation box are open for; the file action running; card job kinds. */
 enum { KB_NONE, KB_SAVEAS, KB_RENAME, KB_NEWDIR, KB_FRENAME };
 #define FN2 __attribute__((noinline, section(".cave2")))   /* 7a: the second code block (pads4.ld) */
+#define FN3 __attribute__((noinline, section(".cave3")))   /* the third: MIDI control, card errors, the CPU log (pads4.ld) */
 enum { CF_NONE, CF_DELETE, CF_OVERWRITE, CF_TRIM, CF_SAVE, CF_NORM, CF_FDELETE };
 enum { ACT_NONE, ACT_SAVEAS, ACT_RENAME, ACT_DELETE, ACT_TOSAMPLES, ACT_PACK, ACT_TRIM, ACT_SAVE, ACT_NORM, ACT_NEWDIR, ACT_FRENAME, ACT_FDELETE, ACT_PASTE, ACT_FCOUNT };   /* read by the tests */
 enum { OP_COPY = 1, OP_RENAME, OP_DELETE, OP_MKDIR, OP_TRIM, OP_RMTREE, OP_CPTREE, OP_NEWDIR, OP_COUNT };
 #define J_OVERWRITE 1u             /* copy: replace a file of that name */
 #define J_UNIQUE 2u                /* copy: a name taken gets -2, -3 ... before its extension */
+#define J_KEEP 4u                  /* Trim job: write the new file and keep the source (Save As of the pad's file) */
 #define ACT_CLOSE_MS 3000u         /* pads using the file must have closed by then, or the action is dropped */
 #define PK_PIECE_BYTES 4096u      /* pads_wave_m4.h PK_PIECE */
 #define PV_FILE_MAX 5760u          /* header + 16 lines of up to 300 bytes, each with an X line of up to 52 (phase 4-5) */
@@ -411,7 +444,8 @@ struct pv_ui {
         volatile int32_t err;
         volatile uint32_t bytes;
     } job;
-    uint32_t job_phase;                              /* card task: 1 while a copy is open */
+    uint32_t job_phase;                              /* card task: 1 while a copy is open; Trim 3, 4: the new file
+                                                        takes the old one's place */
     uint8_t fil_s[1024] __attribute__((aligned(8))); /* card task: copy source and destination (kept open over */
     uint8_t fil_d[1024] __attribute__((aligned(8))); /* passes; u->fil is the project save's) */
     uint8_t dir[128] __attribute__((aligned(8)));    /* card task: FatFs DIR, FILINFO (Clean) */
@@ -441,8 +475,10 @@ struct pv_ui {
     uint32_t lrow;                                   /* Load and Record: the selected settings row */
     uint32_t focus_sent, complete_until;             /* PV_MSG_FOCUS last sent; the grid's "Recording complete" */
     uint32_t lr_sent;                                /* PV_MSG_LR last sent (stage 3, Rec Mon) */
-    uint32_t spare_mem[4];                           /* the phase 3 memory copy until 6o (removed); kept: test offsets */
-    uint8_t spare_mem2[PV_PADS];
+    uint32_t save_set[4];                            /* Save, Trim, Normalize: the pad's settings to write into the
+                                                        file (set_snap); was spare_mem, unused since 6o */
+    uint8_t redo[PV_PADS];                           /* 1: the pad's dead stream was opened again, not open yet (was
+                                                        spare_mem2) */
     uint8_t wbuf[1536] __attribute__((aligned(32))); /* card task: a file's first 512 bytes; Trim's header */
     const char *msg1, *msg2;                         /* unused since the message box (kept: test offsets) */
     char msgbuf[48];
@@ -497,7 +533,8 @@ struct pv_ui {
     uint32_t tskip, tcopy;                           /* card task, Trim: bytes still to pass over; to copy */
     uint32_t tacid, tbytes;                          /* Trim and Save: the Beat Count to write (ACID chunk), 0 none; the
                                                         data's bytes (card task) */
-    volatile uint16_t fmt_beats[PV_PADS];            /* card task: the file's ACID beat count (0 none), with fmt_res */
+    volatile uint16_t fmt_own[PV_PADS];              /* 1: the user loaded this file, so the settings stored in it apply
+                                                        (2026-12-17); 0: a project, a paste, a rename ... */
     /* The Waveform picture's summary (pads_wave_m4.h; PV_WAVE_SUMMARY) */
     uint8_t *pk;                                     /* PK_BYTES, taken at the first Waveform screen; 0 none */
     volatile uint32_t pk_bin, pk_bins, pk_fill;      /* frames a bin; bins in the file; bins done (card task) */
@@ -550,8 +587,20 @@ struct pv_ui {
     uint32_t cl_on, cl_fail, cl_off, cl_secs, cl_lost;
     uint16_t cl_seq; int32_t cl_pos;
     char cl_path[256];
-    char cl_line[128] __attribute__((aligned(8)));   /* written to the card: aligned, as write_buf */
+    char cl_line[256] __attribute__((aligned(8)));   /* written to the card: aligned, as write_buf */
+    /* Settings read from one loaded file: the card task fills it, then sets full (pad + 1); the screen task applies it
+     * and clears full. The card task reads no other file's settings while it is full. */
+    struct pv_fset { volatile uint32_t full; uint32_t beats, has, w[4]; } fs;
+    uint32_t saveas_set;                             /* Save As writes the pad's settings (saveas_prep), not a copy */
+    uint32_t jtry, jwait, jmade;                     /* card task: the job's tries so far, when the last failed; 1: this
+                                                        job made job.dst */
+    uint32_t redo_n;                                 /* dead pad streams opened again since start-up (CPU log) */
 };
+static void fset_apply(struct pv_ui *u);
+static void set_snap(struct pv_ui *u, int trim);
+static int set_write(struct pv_ui *u);
+static void wav_sets(struct pv_ui *u, const char *path);
+static void saveas_prep(struct pv_ui *u, const char *src);
 enum { RP_NONE, RP_NAMING, RP_OPENING, RP_ARMED };   /* a pad's recording, interface side */
 enum { REC_MON_OFF = PV_MON_OFF, REC_MON_ON = PV_MON_ON, REC_MON_AUTO = PV_MON_AUTO };
 /* Record settings (phase 3): the blackbox defaults for a new pad (recording design, approved 2026-11-25). */
@@ -600,6 +649,7 @@ _Static_assert(offsetof(struct pv_test, step_ms) == 28 && offsetof(struct pv_tes
 const uint32_t pads_test_offset = offsetof(struct pv_ui, t);   /* read by the emulator test */
 const uint32_t pads_p2_offset = offsetof(struct pv_ui, rec_target);   /* read by the emulator test */
 const uint32_t pads_punch_offset = offsetof(struct pv_ui, punch);     /* read by the emulator test */
+const uint32_t pads_fmt_req_offset = offsetof(struct pv_ui, fmt_req);   /* read by the emulator test (g_handover) */
 const uint32_t pads_2b_offset = offsetof(struct pv_ui, page);         /* read by the emulator test */
 const uint32_t pads_2c_offset = offsetof(struct pv_ui, last_load);    /* read by the emulator test */
 const uint32_t pads_p3_offset = offsetof(struct pv_ui, rec);          /* read by the emulator test */
@@ -818,6 +868,7 @@ static int pad_open(unsigned i) {
 static void pad_close(struct pv_ui *u, unsigned i) {
     struct pv_pad4 *p = &u->pad[i];
     p->playing = 0;
+    u->fmt_own[i] = 0;                               /* settings still being read from its file do not apply */
     send(PV_MSG_PLAY, i | 32u);                      /* cut at once: the old file must not sound again */
     send_play(u, i);
     p->state = 0;
@@ -840,7 +891,9 @@ static void newrec_clear(struct pv_ui *u, unsigned i) {
     send_ext(u, i);
 }
 
-static void pad_load(struct pv_ui *u, unsigned i, const char *path, const char *name) {
+/* own: the user chose this file for the pad, so the settings stored in it apply (fset_apply). Every other load keeps the
+ * pad's settings. */
+static void pad_load_own(struct pv_ui *u, unsigned i, const char *path, const char *name, unsigned own) {
     struct pv_pad4 *p = &u->pad[i];
     /* Stream slots are shared with track takes and recordings, and stock fails silently when none is free
      * (review I-1): a pad opens only while PV_SLOTS_FOR_RECORDING slots would stay free. */
@@ -861,12 +914,20 @@ static void pad_load(struct pv_ui *u, unsigned i, const char *path, const char *
     p->failed = 0;
     p->since = GET_TICK();
     p->playing = 0;
+    uint32_t m;                                               /* in one piece: the card task may be answering for the file
+                                                                 before this one (review 2026-12-17 I-1) */
+    __asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(m) :: "memory");
     u->fmt_res[i] = 0;
+    u->fmt_own[i] = (uint16_t)own;
+    if (u->fs.full == i + 1u) u->fs.full = 0;                 /* read from the file before this one */
     u->fmt_req[i] = 1;                                        /* the card task reads its header (Stream bar: files) */
+    __asm__ volatile("msr primask, %0" :: "r"(m) : "memory");
     u->rec_req = 1;
     QUEUE_OPEN(STREAMER, PV_ID0 + i, p->path, 1, 0);
     u->save_dirty = 1;
 }
+
+static void pad_load(struct pv_ui *u, unsigned i, const char *path, const char *name) { pad_load_own(u, i, path, name, 0); }
 
 /* ------------------------------------------------------------------ launching (phase 2) */
 static unsigned pad_ch(unsigned i) {
@@ -973,7 +1034,8 @@ static void launch(struct pv_ui *u, unsigned i, int press) {
     int start;
     if (p->mode == M_GATE) start = press;
     else if (!press) return;
-    else if (p->mode == M_TRIGGER) start = 1;
+    else if (p->mode == M_TRIGGER) start = ps != PV_PS_QUEUED || (tk->flags & PV_F_PLAYING);   /* waiting for PLAY: a tap
+                                                                 ends that in every mode (2026-12-19) */
     else start = !on;
     if (!start) { request(u, i, 0); return; }
     if (card_behind(u)) {                                     /* the card is behind: no new stream (warn only) */
@@ -2148,7 +2210,7 @@ static void browse_load(struct pv_ui *u) {
     sappend(path, "\\", sizeof path);
     sappend(path, u->tmp, sizeof path);
     u->ext[u->sel].start = 0; u->ext[u->sel].len = 0;         /* another file: Start 0, Length the whole file */
-    pad_load(u, u->sel, path, u->tmp);
+    pad_load_own(u, u->sel, path, u->tmp, 1u);
     scopy(u->last_load, u->folder, sizeof u->last_load);      /* the next empty pad's Load opens here (2c) */
     if (u->qload & QL_ON) { u->qload &= (uint8_t)~QL_ON; u->mode = V_GRID; }   /* 7d: Quick Load returns to the pads */
     else wave_open(u, V_GRID);                                /* loading opens Waveform (blackbox; phase 4) */
@@ -2211,7 +2273,7 @@ static void job_publish(struct pv_ui *u, unsigned op, const char *src, const cha
     u->job.flags = flags;
     scopy(u->job.src, src, sizeof u->job.src);
     scopy(u->job.dst, dst ? dst : "", sizeof u->job.dst);
-    u->job.err = 0;
+    u->job.err = 0; u->job.bytes = 0;
     __asm__ volatile("" ::: "memory");
     u->job.req = u->job.req + 1u;                              /* last: the card task reads the job after */
 }
@@ -2228,6 +2290,29 @@ static void rescan(struct pv_ui *u, const char *select) {   /* the folder again,
     scopy(u->want, select, sizeof u->want);
 }
 
+/* A file action failed: with the number of its error (FatFs: 1 card, 4-5 not found, 7 refused, 8 exists, 9 file no longer
+ * valid; ours, 101 on: 102 not all written, 106 not a file a pad plays, 107 file shorter than it says). */
+FN3 static void fail_box(struct pv_ui *u, int err) {
+    banner(u, "File action failed ", (unsigned)(err < 0 ? 100 - err : err), "");
+#if TANZ_CPULOG                                               /* test builds: and stock's card error counts */
+    static const char nm[6][5] = {" crc", " to", " rx", " tx", " nr", " na"};
+    static const uint8_t at[6] = {SDS_CRC, SDS_TIMEOUT, SDS_OVERRUN, SDS_UNDERRUN, SDS_NOTREADY, SDS_NOANSWER};
+    char *q = put(u->banner, "E");
+    q = fmt_u(q, (uint32_t)(err < 0 ? 100 - err : err));
+    for (unsigned k = 0; k < 6u; k++) { uint32_t n = SD_STATS[at[k]]; q = put(q, nm[k]); q = fmt_u(q, n > 999u ? 999u : n); }
+    *q = 0;
+#endif
+}
+#if TANZ_CPULOG
+/* Test builds: how long a file action took, the wait for the pads' files to close included. */
+FN3 static void time_box(struct pv_ui *u) {
+    char *q = fmt_u(u->banner, u->job.bytes / 1024u);
+    q = put(q, " KB in ");
+    q = fmt_u(q, (GET_TICK() - u->act_since) / 2u);           /* 2,000 ticks a second (Firmware facts) */
+    put(q, " ms");
+    u->banner_until = (GET_TICK() + 2u * PV_BOX_MS) | 1u;
+}
+#endif
 static void pack_step(struct pv_ui *u);
 static void act_finish(struct pv_ui *u) {
     int err = u->job.err;
@@ -2274,10 +2359,14 @@ static void act_finish(struct pv_ui *u) {
     default: break;
     }
     if (err == -8 && act == ACT_NORM) msg(u, "Silent file");   /* 6r: nothing to raise; the file is unchanged */
-    else if (err) msg(u, "File action failed");
+    else if (err) fail_box(u, err);
+#if TANZ_CPULOG
+    else if (u->job.bytes) time_box(u);
+#endif
     u->dirty = 1;
 }
 
+#define SET_CHUNK 28u                                          /* our chunk with its 8-byte head (set_write) */
 /* Screen task, every pass: start the job once the pads are closed; finish it when the card task is done. */
 static void act_tick(struct pv_ui *u, uint32_t now) {
     if (u->act_state == 1) {
@@ -2293,7 +2382,10 @@ static void act_tick(struct pv_ui *u, uint32_t now) {
         }
         u->act_state = 2;
         switch (u->act) {
-        case ACT_SAVEAS: job_publish(u, OP_COPY, u->act_src, u->act_dst, u->job.flags); break;
+        case ACT_SAVEAS:                   /* the pad's own file: written with its settings, as Save (2026-12-18) */
+            if (u->saveas_set) { u->tnorm = 0; u->tscanned = 0; job_publish(u, OP_TRIM, u->act_src, u->act_dst, J_KEEP); }
+            else job_publish(u, OP_COPY, u->act_src, u->act_dst, u->job.flags);
+            break;
         case ACT_TOSAMPLES: job_publish(u, OP_COPY, u->act_src, u->act_dst, J_UNIQUE); break;
         case ACT_RENAME: job_publish(u, OP_RENAME, u->act_src, u->act_dst, 0); break;
         case ACT_NEWDIR: job_publish(u, OP_NEWDIR, u->act_dst, 0, 0); break;
@@ -2383,7 +2475,7 @@ static void kb_done(struct pv_ui *u) {
             scopy(u->act_dst, dst, sizeof u->act_dst);
             scopy(u->confirm_text, "Overwrite File?", sizeof u->confirm_text);
             u->confirm = CF_OVERWRITE;
-        } else act_start(u, ACT_SAVEAS, u->kb_src, dst, 0, 0);
+        } else { saveas_prep(u, u->kb_src); act_start(u, ACT_SAVEAS, u->kb_src, dst, 0, 0); }
     }
     u->dirty = 1;
 }
@@ -2407,6 +2499,7 @@ static void menu_item(struct pv_ui *u, unsigned k) {
         u->trim_s = k == FM_TRIM ? u->ext[u->sel].start : 0u;   /* read now: the pad's stream closes for the job */
         u->trim_n = k == FM_TRIM ? ext_len(u, u->sel) : pad_frames(u->sel);
         u->tacid = eff_beats(u, u->sel, u->trim_n);
+        set_snap(u, k == FM_TRIM);
         u->confirm = k == FM_TRIM ? CF_TRIM : k == FM_NORM ? CF_NORM : CF_SAVE;
         u->menu = 0;
         break;
@@ -2456,6 +2549,7 @@ static void confirm_press(struct pv_ui *u, int x, int y) {
         char src[256], dst[256];
         scopy(src, u->act_src, sizeof src);
         scopy(dst, u->act_dst, sizeof dst);
+        saveas_prep(u, src);
         act_start(u, ACT_SAVEAS, src, dst, pads_using(u, dst), J_OVERWRITE);
     }
 }
@@ -2676,6 +2770,12 @@ static int padbar_tap(struct pv_ui *u, int x, int y) {
     return 1;
 }
 
+#define T_PIECE 64512u            /* a piece of a file job (job_trim) */
+/* Pieces of T_PIECE a card-task pass moves: 8 (0.5 MB) while nothing plays or records, else 2, so a stream never waits
+ * long for its next block (it holds 3 s ahead). Until 2026-12-19: 8 pieces of 4 KB, and file actions were very slow. */
+static unsigned job_pieces(void) {
+    return (PV_STATUS->playing & 0xffffu) || PV_STATUS->recording || (PV_TRK->flags & PV_F_PLAYING) ? 2u : 8u;
+}
 #include "pads_wave_m4.h"                                  /* the Waveform screen (phase 4) */
 
 /* ------------------------------------------------------------------ touch, knobs, page events */
@@ -3556,14 +3656,12 @@ static int rec_key(struct pv_ui *u) {
 /* Card task: pad files are 48 kHz WAV, 16 or 24-bit (Design, Stream bar, 2026-11-29). 1 good, 0 refused, -1 not
  * established here (unreadable, or no fmt chunk in the first 512 bytes): left to stock. */
 static uint32_t le(const uint8_t *b, unsigned n) { uint32_t v = 0; while (n--) v = v << 8 | b[n]; return v; }
-static int wav_ok(struct pv_ui *u, const char *path, uint16_t *beats) {   /* beats: an ACID chunk's beat count in the
-                                                                  first 512 bytes (phase 5; later chunks not read), 0 none */
+static int wav_ok(struct pv_ui *u, const char *path) {
     unsigned got = 0;
-    *beats = 0;
     if (F_OPEN(u->fil, path, FA_READ) != 0) return -1;
-    int r = F_READ(u->fil, u->wbuf, 512u, &got);
+    int r = F_READ(u->fil, CARD_BUF, 512u, &got);
     F_CLOSE(u->fil);
-    const uint8_t *b = u->wbuf;
+    const uint8_t *b = (const uint8_t *)CARD_BUF;
     if (r || got < 12u) return -1;
     if (le(b, 4) != 0x46464952u || le(b + 8, 4) != 0x45564157u) return 0;   /* "RIFF", "WAVE" */
     for (unsigned o = 12; o + 8u <= got;) {
@@ -3572,12 +3670,6 @@ static int wav_ok(struct pv_ui *u, const char *path, uint16_t *beats) {   /* bea
             if (o + 24u > got) return -1;
             uint32_t code = le(b + o + 8, 2), rate = le(b + o + 12, 4), bits = le(b + o + 22, 2);
             int good = (code == 1u || code == 0xfffeu) && rate == 48000u && (bits == 16u || bits == 24u);
-            for (unsigned a = o + 8u + len + (len & 1u); good && a + 28u <= got;) {   /* "acid": beats at +12 of its body */
-                uint32_t aid = le(b + a, 4), alen = le(b + a + 4, 4);
-                if (aid == 0x64696361u && alen >= 24u) { uint32_t nb = le(b + a + 20, 4); *beats = (uint16_t)(nb <= PV_BEATS_MAX ? nb : 0u); break; }
-                if (aid == 0x61746164u || alen > 0x10000u) break;   /* "data": the audio follows */
-                a += 8u + alen + (alen & 1u);
-            }
             return good;
         }
         if (len > 0x10000u) return -1;
@@ -3589,19 +3681,27 @@ static void fmt_card(struct pv_ui *u) {
     uint32_t pq = u->pr_freq;                                  /* 7a: the preview's file */
     if ((u->pr_fres & 0xffu) != pq) {
         char path[256];
-        uint16_t nb = 0;
         scopy(path, u->pr_path, sizeof path);
-        u->pr_fres = (wav_ok(u, path, &nb) == 0 ? 3u : 2u) << 8 | pq;
+        u->pr_fres = (wav_ok(u, path) == 0 ? 3u : 2u) << 8 | pq;
     }
     for (unsigned i = 0; i < PV_PADS; i++) {
         if (u->fmt_req[i] != 1u) continue;
+        unsigned own = u->fmt_own[i];
+        if (own && u->fs.full) continue;                      /* the last file's settings are not applied yet */
+        u->fmt_req[i] = 0;                                    /* before the path is read: a load from here on asks
+                                                                 again, and this answer is then dropped */
+        __asm__ volatile("" ::: "memory");
         char path[256];
         scopy(path, u->pad[i].path, sizeof path);
-        uint16_t nb = 0;
-        int ok = wav_ok(u, path, &nb);
-        u->fmt_beats[i] = nb;
-        u->fmt_res[i] = (uint8_t)(ok == 0 ? 3u : 2u);
-        u->fmt_req[i] = 0;
+        int ok = wav_ok(u, path);
+        if (own && ok) wav_sets(u, path);
+        uint32_t m;
+        __asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(m) :: "memory");
+        if (!u->fmt_req[i]) {
+            u->fmt_res[i] = (uint8_t)(ok == 0 ? 3u : 2u);
+            if (own && ok) u->fs.full = i + 1u;
+        }
+        __asm__ volatile("msr primask, %0" :: "r"(m) : "memory");
     }
 }
 /* Card task: the hold of a recording's start (Stream bar, 2026-11-29; PV_MSG_HOLD). Stock changes cache block
@@ -3920,15 +4020,11 @@ void pads_tick(void *watchdog) {
         msg(u, "Card overload");
         u->dirty = 1;
     }
+    fset_apply(u);                                            /* a loaded file's own settings */
     for (unsigned i = 0; i < PV_PADS; i++) {                  /* the file format check's answer */
         uint8_t res = u->fmt_res[i];
         if (!res) continue;
         u->fmt_res[i] = 0;
-        if (res == 2u && u->fmt_beats[i] && !u->ext[i].beats) {   /* phase 5: a file's ACID beat count fills Auto */
-            u->ext[i].beats = u->fmt_beats[i];
-            send_ext(u, i);
-            u->save_dirty = 1;
-        }
         if (res != 3u) continue;
         struct pv_pad4 *p = &u->pad[i];
         if (p->state) pad_close(u, i);                        /* not playable; its line stays in pads.txt */
@@ -3956,9 +4052,22 @@ void pads_tick(void *watchdog) {
                 p->state = 0; p->failed = 1; u->dirty = 1;
                 QUEUE_OPEN(STREAMER, PV_ID0 + i, 0, 1, 0);
             }
-        } else if (p->state == 2 && !pad_open(i) && now - p->since > 3000u) {
-            p->state = 0; p->playing = 0; p->failed = 1; u->dirty = 1;   /* closed elsewhere; path kept */
-            send_set(u, i);
+        } else if (p->state == 2 && !pad_open(i)) {
+            if (now - p->since > (u->redo[i] ? PAD_OPEN_MS : 3000u)) {
+                p->state = 0; p->playing = 0; p->failed = 1; u->dirty = 1;   /* closed elsewhere; path kept */
+                send_set(u, i);
+            }
+        } else if (p->state == 2 && now - p->since > 2000u) {  /* a card error left its file dead: stock would play
+                                                                  silence from there until a restart. Opened again, with
+                                                                  the silence read into memory dropped; a playing pad
+                                                                  plays on. At most once in 2,000 ticks a pad, about a
+                                                                  second */
+            u->redo[i] = 0;
+            if (stream_dead(PV_ID0 + i)) {
+                u->redo[i] = 1; u->redo_n++;
+                p->since = now;
+                QUEUE_OPEN(STREAMER, PV_ID0 + i, p->path, 1, 0);
+            }
         }
     }
     if (now - u->last_send > 1000u) {                         /* resend: a dropped message is repaired */
@@ -4109,11 +4218,12 @@ static void unique_name(char *d, const char *base, unsigned n) {
     for (unsigned k = dot; k < len && m + 1 < 256u; k++) d[m++] = base[k];
     d[m] = 0;
 }
-/* A copy: opened on the first pass, then 8 pieces of 4 KB a pass (write_buf: the save uses it only inside its own
+/* A copy: opened on the first pass, then job_pieces() pieces a pass (through CARD_BUF, inside one
  * pass). Returns 1 when finished; a failed copy removes what it wrote. */
 static int job_copy(struct pv_ui *u, char *src, char *dst, uint32_t flags, int *err) {
     if (!u->job_phase) {
         char base[256];
+        if (u->jmade) { F_UNLINK(dst); u->jmade = 0; }        /* tried again: what the last try wrote */
         scopy(base, dst, sizeof base);
         int r = F_OPEN(u->fil_s, src, FA_READ);
         if (r) { *err = r; return 1; }
@@ -4124,19 +4234,22 @@ static int job_copy(struct pv_ui *u, char *src, char *dst, uint32_t flags, int *
         }
         if (r) { F_CLOSE(u->fil_s); *err = r; return 1; }
         u->job_phase = 1;
+        u->jmade = u->job.op == OP_COPY;
         u->job.bytes = 0;
         return 0;
     }
-    for (unsigned k = 0; k < 8u; k++) {
+    for (unsigned k = job_pieces(); k--;) {
         unsigned got = 0, wrote = 0;
-        int r = F_READ(u->fil_s, u->write_buf, 4096u, &got);
-        if (!r && got) { r = F_WRITE(u->fil_d, u->write_buf, got, &wrote); if (!r && wrote != got) r = -2; }
+        int r = F_READ(u->fil_s, CARD_BUF, T_PIECE, &got);
+        if (!r && got) { r = F_WRITE(u->fil_d, CARD_BUF, got, &wrote); if (!r && wrote != got) r = -2; }
         if (!r) u->job.bytes = u->job.bytes + got;
-        if (r || got < 4096u) {
+        if (r || got < T_PIECE) {
+            CARD_ALIVE();
             int c = F_CLOSE(u->fil_d);
             F_CLOSE(u->fil_s);
             if (!r && c) r = c;
-            if (r) F_UNLINK(dst);
+            CARD_ALIVE();
+            if (r && !F_UNLINK(dst)) u->jmade = 0;
             u->job_phase = 0;
             *err = r;
             return 1;
@@ -4184,31 +4297,48 @@ static void norm_peak(struct pv_ui *u, const uint8_t *b, uint32_t n) {
  * caller's buffer, at buffer + (bytes to the file's next block boundary); the card DMA puts a transfer on an address
  * that is not a multiple of 4 one to three bytes early (2026-11-19). 6r-7f read 4,095-byte pieces from the
  * source's data start: most blocks landed at odd addresses, and Normalize wrote noise (2026-12-04). So each piece is
- * read to write_buf + (its file position mod 8) and written from write_buf + (that position mod 8): the whole blocks
- * then sit on 8-byte boundaries. T_PIECE is whole frames of every format (2, 3, 4, 6, 8 bytes) and a multiple of 8, so
+ * read to CARD_BUF + (its file position mod 8) and written from CARD_BUF + (that position mod 8): the whole blocks
+ * then sit on 8-byte boundaries. T_PIECE is whole frames of every format (2, 3, 4, 6, 8 bytes) and whole sectors, so
  * the source stays at tso mod 8 and the destination at 44 mod 8 = 4 (T_AL) piece after piece. */
-#define T_PIECE 4080u
 #define T_AL 4u
+/* Card task: job.dst, a whole new file, takes job.src's place: phase 3 deletes the old file, 4 renames the new one. One
+ * card call a pass, tried again on a card error. Until 2026-12-18 an error in either ended the action at once, and one
+ * that came after the old file's entry was already gone deleted the new file too: the audio was lost. Now the new file is
+ * deleted only while the old one is known to be there; else it stays, as <name>.wav.tmp, and the error is 103. */
+FN3 static int job_swap(struct pv_ui *u, int *err) {
+    int card, r = u->job_phase == 3u ? F_UNLINK(u->job.src) : F_RENAME(u->job.dst, u->job.src);
+    card = r == FR_DISK_ERR || r == FR_INVALID_OBJECT;
+    if (u->jtry && r == FR_NO_FILE) r = 0;                    /* done by the try before */
+    if (!r) {
+        u->jtry = 0;
+        if (u->job_phase++ == 3u) return 0;
+    } else if (card && u->jtry < 5u) { u->jtry++; u->jwait = GET_TICK(); SD_LAST_FAILED = 0; return 0; }
+    else if (u->job_phase == 3u && !card) F_UNLINK(u->job.dst);
+    else r = -3;
+    u->job_phase = 0;
+    *err = r;
+    return 1;
+}
 /* Card task, Trim (phase 4): frames trim_s ... trim_s + trim_n - 1 of job.src into job.dst (a new PCM WAV of the same
- * format, no other chunks), then job.dst replaces job.src. Done over passes of up to 32 KB, as a copy. The audio before
- * the kept part is read and passed over (no seek function is mapped). Save is Trim of the whole file. Normalize (6r)
+ * format, then the chunks of set_write), then job.dst replaces job.src. Done over passes of up to 32 KB, as a copy. The audio before
+ * the kept part is passed over with a seek. Save is Trim of the whole file. Normalize (6r)
  * is Save in two runs over the file: phase 2 finds the largest sample, then the copy multiplies every sample so that
  * one sits at -1 dB; the source is opened again for each run, and reads are whole frames. */
 static int job_trim(struct pv_ui *u, int *err) {
+    if (u->job_phase >= 3u) return job_swap(u, err);
     if (u->job_phase == 2u) {                                 /* 6r: the peak scan */
         int r = 0;
-        for (unsigned k = 0; k < 8u && !r && (u->tskip || u->tscan); k++) {
+        for (unsigned k = job_pieces(); k-- && !r && u->tscan;) {
             unsigned got = 0;
-            uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tscan < T_PIECE ? u->tscan : T_PIECE);
-            uint8_t *b = (uint8_t *)u->write_buf + (u->tskip ? 0u : u->tso);   /* n2: the skip from 0 in 4 KB steps */
+            uint32_t want = u->tscan < T_PIECE ? u->tscan : T_PIECE;
+            uint8_t *b = (uint8_t *)CARD_BUF + u->tso;
             r = F_READ(u->fil_s, b, want, &got);
             if (!r && got != want) r = -7;
             if (r) break;
-            if (u->tskip) { u->tskip -= got; continue; }
             norm_peak(u, b, got);
             u->tscan -= got;
         }
-        if (!r && (u->tskip || u->tscan)) return 0;
+        if (!r && u->tscan) return 0;
         F_CLOSE(u->fil_s);
         if (!r && !u->tpeak) r = -8;                          /* silent: nothing to raise, the file stays */
         if (r) { u->job_phase = 0; *err = r; return 1; }
@@ -4221,8 +4351,8 @@ static int job_trim(struct pv_ui *u, int *err) {
         unsigned got = 0;
         int r = F_OPEN(u->fil_s, u->job.src, FA_READ);
         if (r) { *err = r; return 1; }
-        r = F_READ(u->fil_s, u->write_buf, 4096u, &got);
-        const uint8_t *b = (const uint8_t *)u->write_buf;
+        r = F_READ(u->fil_s, CARD_BUF, 4096u, &got);
+        const uint8_t *b = (const uint8_t *)CARD_BUF;
         uint32_t ch = 0, bits = 0, code = 0, doff = 0, dlen = 0, rate = 0, sub = 1;
         if (!r && got >= 12u && le(b, 4) == 0x46464952u && le(b + 8, 4) == 0x45564157u)
             for (unsigned o = 12; o + 8u <= got;) {
@@ -4249,19 +4379,18 @@ static int job_trim(struct pv_ui *u, int *err) {
         if (n > avail - u->trim_s) n = avail - u->trim_s;
         uint32_t at = doff + u->trim_s * ba;                  /* byte of the source where the kept part begins */
         u->tso = at & 7u;
-        if (u->tnorm && !u->tscanned) {                       /* 6r: the scan first, from the source's start */
-            F_CLOSE(u->fil_s);
-            r = F_OPEN(u->fil_s, u->job.src, FA_READ);
-            if (r) { *err = r; return 1; }
+        r = F_LSEEK(u->fil_s, at, at, 0);                     /* until 2026-12-19 opened again and read up to there */
+        if (r) { F_CLOSE(u->fil_s); *err = r; return 1; }
+        if (u->tnorm && !u->tscanned) {                       /* 6r: the scan first */
             u->tbits = bits; u->tpeak = 0;
-            u->tskip = at; u->tscan = n * ba;
+            u->tscan = n * ba;
             u->job_phase = 2;
             return 0;
         }
         r = F_OPEN(u->fil_d, u->job.dst, FA_WRITE | FA_CREATE_ALWAYS);
         if (r) { F_CLOSE(u->fil_s); *err = r; return 1; }
         uint8_t *w = u->wbuf;                                 /* the header: PCM, as stock writes a take */
-        uint32_t bytes = n * ba, extra = u->tacid ? 32u + (bytes & 1u) : 0u;   /* phase 5: an ACID chunk after the data */
+        uint32_t bytes = n * ba, extra = (bytes & 1u) + (u->tacid ? 32u : 0u) + SET_CHUNK;   /* set_write: the chunks after the data */
         static const char hd[4][4] = {{'R', 'I', 'F', 'F'}, {'W', 'A', 'V', 'E'}, {'f', 'm', 't', ' '}, {'d', 'a', 't', 'a'}};
         unsigned k = 0;
         #define T8(v) (w[k++] = (uint8_t)(v))
@@ -4279,22 +4408,17 @@ static int job_trim(struct pv_ui *u, int *err) {
         if (F_WRITE(u->fil_d, w, k, &done) || done != k) { F_CLOSE(u->fil_d); F_CLOSE(u->fil_s); F_UNLINK(u->job.dst); *err = -2; return 1; }
         u->tcopy = bytes;
         u->tbytes = bytes;
-        F_CLOSE(u->fil_s);                                    /* from the source's start again (n2: also for Trim) */
-        r = F_OPEN(u->fil_s, u->job.src, FA_READ);
-        if (r) { F_CLOSE(u->fil_d); F_UNLINK(u->job.dst); *err = r; return 1; }
-        u->tskip = at;
         u->job_phase = 1;
         return 0;
     }
     int r = 0;
-    for (unsigned k = 0; k < 8u && !r && (u->tskip || u->tcopy); k++) {
+    for (unsigned k = job_pieces(); k-- && !r && u->tcopy;) {
         unsigned got = 0, done = 0;
-        uint32_t want = u->tskip ? (u->tskip < 4096u ? u->tskip : 4096u) : (u->tcopy < T_PIECE ? u->tcopy : T_PIECE);
-        uint8_t *b = (uint8_t *)u->write_buf, *s = b + (u->tskip ? 0u : u->tso);
+        uint32_t want = u->tcopy < T_PIECE ? u->tcopy : T_PIECE;
+        uint8_t *b = (uint8_t *)CARD_BUF, *s = b + u->tso;
         r = F_READ(u->fil_s, s, want, &got);
         if (!r && got != want) r = -7;                        /* the file is shorter than its header says */
         if (r) break;
-        if (u->tskip) { u->tskip -= got; continue; }
         if (u->tnorm) norm_buf(u, s, got);
         if (u->tso < T_AL) for (uint32_t j = got; j--;) b[T_AL + j] = s[j];   /* n2: to T_AL, as the destination */
         else if (u->tso > T_AL) for (uint32_t j = 0; j < got; j++) b[T_AL + j] = s[j];
@@ -4302,37 +4426,49 @@ static int job_trim(struct pv_ui *u, int *err) {
         if (!r && done != got) r = -2;
         u->tcopy -= got;
     }
-    if (!r && (u->tskip || u->tcopy)) return 0;               /* more next pass */
-    if (!r && u->tacid) {                                     /* "acid": loop, root 60, beats, 4/4, the tempo they give */
-        uint8_t *w = u->wbuf;
-        unsigned k = 0, done = 0;
-        if (u->tbytes & 1u) w[k++] = 0;                       /* a chunk starts on an even byte */
-        static const char ac[4] = {'a', 'c', 'i', 'd'};
-        for (unsigned j = 0; j < 4u; j++) w[k++] = (uint8_t)ac[j];
-        uint32_t v[7] = {24u, 0u, 60u | 0x80000000u, 0u, u->tacid, 4u | 4u << 16, 0u};
-        float bpm = u->trim_n ? (float)u->tacid * 2880000.0f / (float)u->trim_n : 120.0f;   /* beats x 60 x 48,000 / frames */
-        union { float f; uint32_t w; } cv = {bpm};
-        v[6] = cv.w;
-        for (unsigned j = 0; j < 7u; j++) for (unsigned b2 = 0; b2 < 4u; b2++) w[k++] = (uint8_t)(v[j] >> (8u * b2));
-        r = F_WRITE(u->fil_d, w, k, &done);
-        if (!r && done != k) r = -2;
-    }
+    if (!r && u->tcopy) return 0;               /* more next pass */
+    if (!r) { r = set_write(u); u->job.bytes = u->tbytes; }
+    CARD_ALIVE();
     int c = F_CLOSE(u->fil_d);
     F_CLOSE(u->fil_s);
     if (!r && c) r = c;
-    if (r) F_UNLINK(u->job.dst);                              /* the source is untouched */
-    else {
-        r = F_UNLINK(u->job.src);
-        if (r) F_UNLINK(u->job.dst);                          /* the source is still there */
-        else r = F_RENAME(u->job.dst, u->job.src);            /* failing, the trimmed file stays as <name>.wav.tmp */
-    }
+    CARD_ALIVE();
+    if (!r && !(u->job.flags & J_KEEP)) { u->job_phase = 3; u->jtry = 0; return 0; }   /* whole on the card: job_swap,
+                                                                 from the next pass */
+    if (r) F_UNLINK(u->job.dst);                              /* the source is untouched; J_KEEP: the new file stays */
     u->job_phase = 0;
     *err = r;
     return 1;
 }
 #include "pads_browse_m4.h"
+/* A job ended with err. After a card error it runs again from its start, up to 3 more times; 1: it will. On a later try,
+ * what the failed one had already done on the card is not an error. */
+#define JOB_WAIT 400u                                          /* ticks, about 0.2 s (Firmware facts: 2,000 a second) */
+FN3 static int job_again(struct pv_ui *u, int *err) {
+    unsigned op = u->job.op;
+    int e = *err;
+    if ((e == FR_DISK_ERR || e == FR_INVALID_OBJECT) && u->jtry < 3u) {
+        u->jtry++; u->jwait = GET_TICK();
+        u->job_phase = 0; u->tphase = 0; u->tscanned = 0;
+        SD_LAST_FAILED = 0;
+        return 1;
+    }
+    if (u->jtry) {
+        int gone = e == FR_NO_FILE || e == FR_NO_PATH;
+        if ((op == OP_DELETE || op == OP_RMTREE) && gone) e = 0;
+        else if (op == OP_NEWDIR && e == FR_EXIST) e = 0;
+        else if (op == OP_RENAME && gone) {                    /* a file or a folder, there under its new name */
+            if (!F_OPEN(u->fil_s, u->job.dst, FA_READ)) { F_CLOSE(u->fil_s); e = 0; }
+            else if (!F_OPENDIR(u->dir, u->job.dst)) { F_CLOSEDIR(u->dir); e = 0; }
+        }
+        *err = e;
+    }
+    u->jtry = 0; u->jmade = 0;
+    return 0;
+}
 static void job_run(struct pv_ui *u) {
     if (u->job.req == u->job.done) return;
+    if (u->jtry && GET_TICK() - u->jwait < JOB_WAIT) return;
     int err = 0;
     switch (u->job.op) {
     case OP_COPY: if (!job_copy(u, u->job.src, u->job.dst, u->job.flags, &err)) return; break;
@@ -4350,14 +4486,15 @@ static void job_run(struct pv_ui *u) {
     case OP_TRIM: if (!job_trim(u, &err)) return; break;
     default: err = -1; break;
     }
+    if (job_again(u, &err)) return;
     u->job.err = err;
     __asm__ volatile("" ::: "memory");
     u->job.done = u->job.req;
 }
 
 /* 1: the file at path holds needle (case ignored); 0: it does not, or there is no such file; -1: it could not be
- * read. Read in 2 KB pieces into write_buf, each keeping the needle's length less one from the piece before. n2:
- * every piece lands at write_buf + 256, the kept bytes just before it (7a-c14 read to write_buf + keep: the card
+ * read. Read in 2 KB pieces into CARD_BUF, each keeping the needle's length less one from the piece before. n2:
+ * every piece lands at CARD_BUF + 256, the kept bytes just before it (7a-c14 read to write_buf + keep: the card
  * DMA put those blocks up to 3 bytes early , which could lose a name across a piece's start and let Clean
  * delete a file in use). */
 static int file_has(struct pv_ui *u, const char *path, const char *needle) {
@@ -4365,7 +4502,7 @@ static int file_has(struct pv_ui *u, const char *path, const char *needle) {
     if (r == FR_NO_FILE || r == FR_NO_PATH) return 0;
     if (r) return -1;
     unsigned nl = slen(needle), keep = 0, found = 0;
-    char *const r0 = u->write_buf + 256;                       /* 8-byte aligned; keep is at most 254 */
+    char *const r0 = CARD_BUF + 256;                       /* 8-byte aligned; keep is at most 254 */
     if (!nl || nl > 255u) { F_CLOSE(u->fil); return -1; }
     for (;;) {
         unsigned got = 0;
@@ -4502,7 +4639,7 @@ static void clean_project(struct pv_ui *u, const char *project) {
  * and the transport position moved since the last one (the transport runs), append one line to cpulog-<n>.txt in
  * the loaded project's folder; a new file (first free n) each time the transport starts. A failed card call stops
  * the log until the transport starts again. */
-static int cl_append(struct pv_ui *u, const char *txt, uint32_t len) {
+FN3 static int cl_append(struct pv_ui *u, const char *txt, uint32_t len) {
     int r = F_OPEN(u->fil, u->cl_path, FA_WRITE);
     if (r) return r;
     unsigned done = 0;
@@ -4516,7 +4653,7 @@ static int cl_append(struct pv_ui *u, const char *txt, uint32_t len) {
 FN2 static int cl_newfile(struct pv_ui *u) {
     if (slen(u->t.ldir) > 230u) return -1;
     unsigned n = 1;
-    for (; n < 100u; n++) {
+    for (; n < 1000u; n++) {                                  /* until 2026-12-19 99, all used in `2027` */
         char *q = u->cl_path; scopy(q, u->t.ldir, 256); q += slen(q);
         q = put(q, "/cpulog-"); q = fmt_u(q, n); put(q, ".txt");
         int e = F_OPEN(u->fil, u->cl_path, FA_READ);
@@ -4524,11 +4661,12 @@ FN2 static int cl_newfile(struct pv_ui *u) {
         if (e != FR_NO_FILE) return e;
         break;
     }
-    if (n >= 100u) return -1;
+    if (n >= 1000u) return -1;
     if (F_OPEN(u->fil, u->cl_path, FA_WRITE | FA_CREATE_ALWAYS) != 0) return -1;
     F_CLOSE(u->fil);
     u->cl_off = 0; u->cl_secs = 0; u->cl_lost = 0; u->cl_on = 1;
-    static const char hdr[] = "sec blocks avg peak usb_irq usb_refused usb_failed usb_unplug t_part1 t_part2 lost\n";
+    static const char hdr[] = "sec blocks avg peak usb_irq usb_refused usb_failed usb_unplug t_part1 t_part2 lost "
+                               "sd_rfail sd_wfail sd_notready sd_noanswer sd_crc sd_timeout sd_overrun sd_underrun sd_retry dead reopened\n";
                                                               /* avg, peak: tenths of a percent; t_*: the c12 timers in
                                                                  cycles per block (render start, gain loop, render end;
                                                                  hook before | after the stock player << 16; c5t parts
@@ -4536,7 +4674,7 @@ FN2 static int cl_newfile(struct pv_ui *u) {
                                                                  (review 2026-12-11 trunk I1) */
     return cl_append(u, hdr, sizeof hdr - 1u);
 }
-static void cpulog_card(struct pv_ui *u) {
+FN3 static void cpulog_card(struct pv_ui *u) {
     volatile struct cpulog_rec *v = CPULOG_REC;
     if (v->magic != CPULOG_MAGIC) return;
     uint16_t seq = v->seq;
@@ -4558,10 +4696,15 @@ static void cpulog_card(struct pv_ui *u) {
         lost = 0;
     }
     u->cl_lost += lost;
-    uint32_t f[11] = {++u->cl_secs, r.blocks, r.avg, r.peak, USBH_LOG->irqs, USBH_LOG->naks, USBH_LOG->errs, USBH_LOG->drops,   /* usbh_log.h */
-                      (uint32_t)r.pmin << 4, (uint32_t)r.pmax << 4, lost};
+    uint32_t dead = 0;                                        /* pads whose stream is dead */
+    for (unsigned k = 0; k < PV_PADS; k++) dead += (uint32_t)stream_dead(PV_ID0 + k);
+    const volatile uint32_t *sd = SD_STATS;
+    uint32_t f[22] = {++u->cl_secs, r.blocks, r.avg, r.peak, USBH_LOG->irqs, USBH_LOG->naks, USBH_LOG->errs, USBH_LOG->drops,   /* usbh_log.h */
+                      (uint32_t)r.pmin << 4, (uint32_t)r.pmax << 4, lost,
+                      sd[SDS_RFAIL], sd[SDS_WFAIL], sd[SDS_NOTREADY], sd[SDS_NOANSWER], sd[SDS_CRC], sd[SDS_TIMEOUT],
+                      sd[SDS_OVERRUN], sd[SDS_UNDERRUN], sd[SDS_RETRY], dead, u->redo_n};
     q = u->cl_line;
-    for (unsigned k = 0; k < 11u; k++) { q = fmt_u(q, f[k]); *q++ = k < 10u ? ' ' : '\n'; }
+    for (unsigned k = 0; k < 22u; k++) { q = fmt_u(q, f[k]); *q++ = k < 21u ? ' ' : '\n'; }
     if (cl_append(u, u->cl_line, (uint32_t)(q - u->cl_line))) u->cl_fail = 1;
 }
 #endif
@@ -4607,7 +4750,10 @@ void pads_dispatch(uint8_t *pm, uint32_t a, uint32_t b, uint32_t c) {
             opened = n >= 4 && F_OPEN(u->fil, u->tpath, FA_READ) == 0;
         }
         if (opened) {
-            if (F_READ(u->fil, u->load_buf, PV_FILE_MAX, &done) == 0) u->load_len = done;
+            if (F_READ(u->fil, CARD_BUF, PV_FILE_MAX, &done) == 0) {
+                for (unsigned k = 0; k < done; k++) u->load_buf[k] = CARD_BUF[k];
+                u->load_len = done;
+            }
             else u->load_bad = 1;
             F_CLOSE(u->fil);
         }
@@ -4625,7 +4771,7 @@ void pads_dispatch(uint8_t *pm, uint32_t a, uint32_t b, uint32_t c) {
     /* Copy the published text first: the screen task may publish again while the card waits (review M-3). */
     unsigned w = u->save_pub & 1u, len = u->save_len[w];
     if (len > PV_FILE_MAX) return;
-    for (unsigned k = 0; k < len; k++) u->write_buf[k] = u->save_buf[w][k];
+    for (unsigned k = 0; k < len; k++) CARD_BUF[k] = u->save_buf[w][k];
     /* Write pads.tmp, then replace pads.txt with it: a full card or a power loss during the write leaves the
      * old file (review M-2). A load reads pads.tmp when pads.txt is missing. */
     scopy(u->tpath, u->cpath, sizeof u->tpath);
@@ -4633,7 +4779,7 @@ void pads_dispatch(uint8_t *pm, uint32_t a, uint32_t b, uint32_t c) {
     if (n < 4) return;
     u->tpath[n - 3] = 't'; u->tpath[n - 2] = 'm'; u->tpath[n - 1] = 'p';
     if (F_OPEN(u->fil, u->tpath, FA_WRITE | FA_CREATE_ALWAYS) != 0) return;
-    int bad = F_WRITE(u->fil, u->write_buf, len, &done) != 0 || done != len;
+    int bad = F_WRITE(u->fil, CARD_BUF, len, &done) != 0 || done != len;
     bad |= F_CLOSE(u->fil) != 0;
     if (bad) { F_UNLINK(u->tpath); return; }
     F_UNLINK(u->cpath);                                       /* f_rename refuses an existing target */
@@ -4906,7 +5052,6 @@ static void cy_tick(struct pv_ui *u, uint32_t now) {
  * release 0; PR_STEP: pads to move the selection; PR_LEVEL: tenths of a dB. Returns 1 when done (PR_LEVELOF: the
  * level; PR_GRID: the selected pad + 1 while the grid with the level bar is shown, + 256 beside another panel). */
 enum { PR_PLAY, PR_STEP, PR_RECORD, PR_CLEAR, PR_LEVEL, PR_LEVELOF, PR_GRID, PR_SELECT, PR_WAITS, PR_SEL };
-#define FN3 __attribute__((noinline, section(".cave3")))   /* MIDI control (pads4.ld) */
 static FN3 void remote_play(struct pv_ui *u, unsigned i, int press) {
     struct pv_pad4 *p = &u->pad[i];
     uint32_t g = u->gate_pad;                                  /* the pad a finger holds stays its own */
@@ -4938,6 +5083,110 @@ static FN3 void remote_record(struct pv_ui *u, unsigned i) {
     if (rec_load(u, rch, 1u << i) + take_rec_cost() > PV_LIMIT_CH) { limit_refused(u); return; }
     rec_arm(u, i, src);
 }
+/* ------------------------------------------------------------------ settings stored in the sample (2026-12-17)
+ * Save, Trim and Normalize write two chunks after the audio: "acid" with the Beat Count, as the blackbox, and "tanz" with
+ * Loop Mode, Quant Size, Sync, the fades, Start and Length. A file the user loads into a pad brings what it holds; what
+ * it does not hold stays as the pad has it. Level, Launch Mode, Track, Excl Group and Rec Mon are the pad's alone.
+ * "tanz" body, 20 bytes: w[0] version 1, loop, quantize, sync (a byte each); w[1] Fade In, Fade Out (16 bits each);
+ * w[2] Start, w[3] Length (frames; 0 to the end); then the audio's bytes: Start and Length apply only to audio of that
+ * size (another program may have cut the file). */
+#define ID_TANZ 0x7a6e6174u
+static FN3 void set_snap(struct pv_ui *u, int trim) {        /* screen task: the selected pad's, when Save is asked */
+    const struct pv_ext4 *x = &u->ext[u->sel];
+    const struct pv_pad4 *p = &u->pad[u->sel];
+    u->save_set[0] = 1u | (uint32_t)(p->loop ? 1u : 0u) << 8 | (uint32_t)p->quant << 16 | (uint32_t)x->sync << 24;
+    u->save_set[1] = x->fin | (uint32_t)x->fout << 16;
+    u->save_set[2] = trim ? 0u : x->start;                    /* Trim: the kept part is the whole new file */
+    u->save_set[3] = trim ? 0u : x->len;
+}
+static FN3 int set_write(struct pv_ui *u) {                   /* card task: after the audio, into fil_d */
+    uint32_t v[15];
+    unsigned n = 0, k = 0, done = 0;
+    if (u->tacid) {                                           /* "acid": loop, root 60, beats, 4/4, the tempo they give */
+        union { float f; uint32_t w; } bpm = {u->trim_n ? (float)u->tacid * 2880000.0f / (float)u->trim_n : 120.0f};   /*
+                                                                 beats x 60 x 48,000 / frames */
+        v[n++] = 0x64696361u; v[n++] = 24u; v[n++] = 0u; v[n++] = 60u | 0x80000000u; v[n++] = 0u;
+        v[n++] = u->tacid; v[n++] = 4u | 4u << 16; v[n++] = bpm.w;
+    }
+    v[n++] = ID_TANZ; v[n++] = SET_CHUNK - 8u;
+    for (unsigned j = 0; j < 4u; j++) v[n++] = u->save_set[j];
+    v[n++] = u->tbytes;
+    uint8_t *w = u->wbuf;
+    if (u->tbytes & 1u) w[k++] = 0;                           /* a chunk starts on an even byte */
+    for (unsigned j = 0; j < n; j++) for (unsigned b = 0; b < 4u; b++) w[k++] = (uint8_t)(v[j] >> (8u * b));
+    int r = F_WRITE(u->fil_d, w, k, &done);
+    return !r && done != k ? -2 : r;
+}
+/* Card task: what the file at path holds, into u->fs. Walks the chunks, passing over the audio with a seek: the blackbox,
+ * other programs and our own Save put theirs after it (until alpha 2 only the first 512 bytes were read, so a Beat Count
+ * we saved never came back). */
+static FN3 void wav_sets(struct pv_ui *u, const char *path) {
+    struct pv_fset *f = &u->fs;
+    const uint8_t *b = u->wbuf;
+    uint32_t pos = 12u, dlen = 0, ba = 0;                     /* ba: bytes a frame */
+    f->beats = 0; f->has = 0;
+    if (F_OPEN(u->fil, path, FA_READ) != 0) return;
+    for (unsigned n = 0; n < 64u; n++) {                      /* at most 64 chunks */
+        unsigned got = 0;
+        if (F_LSEEK(u->fil, pos, pos, 0) != 0 || F_READ(u->fil, u->wbuf, 32u, &got) != 0 || got < 8u) break;
+        uint32_t id = le(b, 4), len = le(b + 4, 4), next = pos + 8u + len + (len & 1u);
+        if (id == 0x20746d66u && got >= 22u) ba = le(b + 20, 2);   /* "fmt " */
+        else if (id == 0x61746164u) dlen = len;               /* "data" */
+        else if (id == 0x64696361u && len >= 24u && got >= 24u) {   /* "acid": beats at +12 of its body */
+            uint32_t nb = le(b + 20, 4);
+            if (nb <= PV_BEATS_MAX) f->beats = nb;
+        } else if (id == ID_TANZ && len >= 20u && got >= 28u && b[8] == 1u) {
+            f->has = 1;
+            for (unsigned j = 0; j < 4u; j++) f->w[j] = le(b + 8u + 4u * j, 4);
+            /* Start inside the audio, Length none or at least 4 (set_point) and not past the end; else the whole file
+             * (review 2026-12-17 I-2) */
+            uint32_t fr = ba ? dlen / ba : 0u;
+            if (fr > 0x0fffffffu) fr = 0x0fffffffu;           /* what send_ext can carry */
+            if (le(b + 24, 4) != dlen || f->w[2] >= fr || (f->w[3] && f->w[3] < 4u)) f->w[2] = f->w[3] = 0;
+            if (f->w[3] > fr - f->w[2]) f->w[3] = 0;
+        }
+        if (len > 0xfffffff0u || next <= pos) break;
+        pos = next;
+    }
+    F_CLOSE(u->fil);
+}
+static FN3 void fset_apply(struct pv_ui *u) {                 /* screen task, every pass */
+    struct pv_fset *f = &u->fs;
+    unsigned i = f->full;
+    if (!i) return;
+    __asm__ volatile("" ::: "memory");                       /* the rest only after full (M-3) */
+    i--;
+    if (i < PV_PADS && u->fmt_own[i] && u->pad[i].path[0] && !u->pad[i].failed) {
+        struct pv_ext4 *x = &u->ext[i];
+        struct pv_pad4 *p = &u->pad[i];
+        if (f->beats) x->beats = (uint16_t)f->beats;
+        if (f->has) {
+            uint32_t q = (f->w[0] >> 16) & 255u, sy = f->w[0] >> 24, fi = f->w[1] & 0xffffu, fo = f->w[1] >> 16;
+            p->loop = (uint8_t)((f->w[0] >> 8) & 1u);
+            if (q < PV_QUANTS) p->quant = (uint8_t)q;
+            if (sy < PV_SYNCS) x->sync = (uint8_t)sy;
+            if (fi <= PV_FADE_MAX) x->fin = (uint16_t)fi;
+            if (fo <= PV_FADE_MAX) x->fout = (uint16_t)fo;
+            x->start = f->w[2]; x->len = f->w[3];
+        }
+        if (f->beats || f->has) { send_set(u, i); u->save_dirty = 1; u->dirty = 1; }
+        u->fmt_own[i] = 0;
+    }
+    __asm__ volatile("" ::: "memory");
+    f->full = 0;
+    u->rec_req = 1;                                           /* the card task: a file that waited for this one */
+}
+/* Save As (2026-12-18): when the highlighted file is the selected pad's own, the new file gets the pad's
+ * settings, written as Save writes them; any other file is copied as it is. Read before act_start closes the pad. */
+static FN3 void saveas_prep(struct pv_ui *u, const char *src) {
+    unsigned i = u->sel;
+    uint32_t n = i < PV_PADS && u->pad[i].path[0] && path_eq(u->pad[i].path, src) ? pad_frames(i) : 0u;
+    u->saveas_set = n != 0;
+    if (!n) return;
+    u->trim_s = 0; u->trim_n = n;
+    u->tacid = eff_beats(u, i, n);
+    set_snap(u, 0);
+}
 FN3 int pads_remote(unsigned op, unsigned i, int v) {
     struct pv_ui *u = ui();
     if (!u || i >= PV_PADS) return 0;
@@ -4961,7 +5210,7 @@ FN3 int pads_remote(unsigned op, unsigned i, int v) {
 /* Instead of Session::OnNodeEvent in ui_event_drain. On the Pads page: A as key_a; B opens the browser on the
  * selected pad's file and is not passed to stock (stock B would open the takes page); REC is refused until phase
  * 3 (the page decides what REC records: on the Pads page pads, on every other page takes, stock). STOP, on any
- * page, cuts every pad, also pads waiting (blackbox). Otherwise stock runs as always. */
+ * page, makes playing pads wait for PLAY (2026-12-19). Otherwise stock runs as always. */
 void pads_node_event(uint8_t *session, uint16_t *ev) {
     struct pv_ui *u = ui();
     if (u) u->rec_skip = 0;
@@ -4990,13 +5239,11 @@ void pads_node_event(uint8_t *session, uint16_t *ev) {
     }
     if (u && ev[0] == KEY_STOP) u->stby = 0;                 /* 6m: STOP cancels stock's standby (measured: emulator,
                                                                  a_stopstby on 6l) */
-    if (u && ev[0] == KEY_STOP) {                            /* every STOP cuts every pad (blackbox; the audio
-                                                                 side cuts at the transport stop as well) */
-        volatile struct pv_tracks *tk = PV_TRK;
+    if (u && ev[0] == KEY_STOP) {                            /* the audio side acts at the transport's stop; this
+                                                                 message is for a pad that plays while it is stopped */
         for (unsigned i = 0; i < PV_PADS; i++)
-            if (u->pad[i].playing || tk->pad_state[i] != PV_PS_STOPPED) {
-                request(u, i, 0);
-                send(PV_MSG_PLAY, i | 64u | (uint32_t)u->pad[i].serial << 8);   /* the fast cut, not Fade Out (phase 4) */
+            if (PV_TRK->pad_state[i] == PV_PS_PLAYING) {
+                send(PV_MSG_PLAY, i | 64u | (uint32_t)u->pad[i].serial << 8);   /* its request stays */
             }
         for (unsigned i = 0; i < PV_PADS; i++)               /* a pad recording ends and is kept; one waiting is
                                                                  cancelled (recording design R2) */

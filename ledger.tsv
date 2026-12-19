@@ -94,8 +94,8 @@ flash	0x810b2d4	0x810b2d8	Cobalt v1.2.0	read: patch_manifest.json	playback PCM24
 flash	0x8109178	0x810921c	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst recording loop
 flash	0x8109010	0x8109058	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst mono playback loop
 flash	0x8109058	0x81090c8	Cobalt v1.2.0	read: patch_manifest.json	in-place bank2 PCM24 burst stereo playback loop
-flash	0x80c8000	0x80cda14	Cobalt v1.2.0 and Crossfader scenes (ours)	read: patch_manifest.json	M4 PC map, scenes and crossfader code; claim 0x80c8000-0x80d0000 (32 KB, 2026-12-10; its top 4 KB, 0x80cf000 on, hold the Pads view MIDI entry), moved from 0x80bc000-0x80c0000, now free
-flash	0x80cf000	0x80cf33c	Pads view (ours)	read: patch_manifest.json	M4 Pads view MIDI entry (pads_remote); inside the PC map and scenes claim
+flash	0x80c8000	0x80cdc84	Cobalt v1.2.0 and Crossfader scenes (ours)	read: patch_manifest.json	M4 PC map, scenes and crossfader code; claim 0x80c8000-0x80d0000 (32 KB, 2026-12-10; its top 4 KB, 0x80cf000 on, hold the Pads view MIDI entry), moved from 0x80bc000-0x80c0000, now free
+flash	0x80cf000	0x80cf998	Pads view (ours)	read: patch_manifest.json	M4 Pads view MIDI entry (pads_remote); inside the PC map and scenes claim
 flash	0x8124226	0x812422a	MIDI control (ours)	read: patch_manifest.json	TOOLS on the MIDI page goes back to Tools
 flash	0x812726a	0x812726e	MIDI control (ours)	read: patch_manifest.json	a source stock learns leaves the pads and the fader
 flash	0x8103502	0x8103508	Cobalt v1.2.0	read: patch_manifest.json	PC map MIDI program change capture
@@ -169,8 +169,8 @@ id	0x1af	0x1b6	Cobalt Gazer	read: src/shoegaze_params.h	Gazer reverb parameters
 id	0x1b6	0x1b9	Cobalt master saturation	read: src/tape_params.h	tape mode, tone, output
 id	0x1b9	0x1ba	Cobalt delay modes	read: src/granular_params.h	tape low-cut
 id	0x1f0	0x1f3	Cobalt scenes	read: src/pc_m4.c	Bank #, Save Scene, Scene menu items
-flash	0x8090000	0x8093ec4	Pads view (ours)	read: patch_manifest.json	M7 Pads view code (end kept in step by tools/pads_rebuild.sh)
-flash	0x8094000	0x809fdcc	Pads view (ours)	read: patch_manifest.json	M4 Pads view code (end kept in step by tools/pads_rebuild.sh); release layout since 2026-12-11 (CPU log only in CPULOG=1 test builds, which reach 0x809ffe4)
+flash	0x8090000	0x8093f48	Pads view (ours)	read: patch_manifest.json	M7 Pads view code (end kept in step by tools/pads_rebuild.sh)
+flash	0x8094000	0x809fec4	Pads view (ours)	read: patch_manifest.json	M4 Pads view code (end kept in step by tools/pads_rebuild.sh); release layout since 2026-12-11 (CPU log only in CPULOG=1 test builds, which reach 0x809ffe4)
 flash	0x806bf5c	0x806bf60	Pads view (ours)	read: patch_manifest.json	track player process pointer
 flash	0x8076b50	0x8076b54	Pads view (ours)	read: patch_manifest.json	stream cache read pointer
 flash	0x81351d0	0x81351d4	Pads view (ours)	read: patch_manifest.json	Edit page constructor call
@@ -196,8 +196,8 @@ sram	0xe8	0xf0	Pads view (audio writes)	read: src/pads_shared.h	transport positi
 sram	0xf10	0xf20	Pads view (audio writes)	read: src/pads_shared.h	the Waveform screen pad's play position (phase 4)
 heap	0x0	0x21000	Pads view (interface)	read: src/pads_wave_m4.h PK_BYTES + PV_WAVE_SUMMARY	Waveform picture summary, 128 KB, taken at the first Waveform screen and kept; only while 2.5 MiB stay free (2026-11-30, option 1; about 150 KB with the read buffers in the page object)
 axi	0x2404b900	0x2404c900	Pads view (ours)	read: src/pads_m7.c ST, _Static_assert(sizeof(struct pv_state7) <= 0x1000)	audio-side state (3,192 bytes used on 5h); the 0x1000 allowance its assert enforces; moved up 0x200 on 1.5.5, whose stack starts at 0x2404b7b0
-flash	0x80a4000	0x80a4f80	Pads view (ours)	read: patch_manifest.json	M4 Pads view code, second block (7a; claim 0x80a4000-0x80a5080, used + 1 KB for fixes; empty in stock, 6x and bluebox-cobalt-scenes; 2026-12-03)
-flash	0x80a5080	0x80a5df8	Pads view (ours)	read: patch_manifest.json	M7 Pads view code, second block (7a; claim 0x80a5080-0x80a5630, used + 1 KB; extended to 0x80a5e30, +2 KB, for the pad player c8, 2026-12-09)
+flash	0x80a4000	0x80a4f84	Pads view (ours)	read: patch_manifest.json	M4 Pads view code, second block (7a; claim 0x80a4000-0x80a5080, used + 1 KB for fixes; empty in stock, 6x and bluebox-cobalt-scenes; 2026-12-03)
+flash	0x80a5080	0x80a5e00	Pads view (ours)	read: patch_manifest.json	M7 Pads view code, second block (7a; claim 0x80a5080-0x80a5630, used + 1 KB; extended to 0x80a5e30, +2 KB, for the pad player c8, 2026-12-09)
 flash	0x814cdcc	0x814cdd0	Pads view (ours)	read: patch_manifest.json	keyboard event pointer (7a)
 sram	0x648	0x660	CPU log (ours; test builds)	read: src/cpulog_shared.h, _Static_assert(sizeof(struct cpulog_rec) == 24)	one record a second, written by audio, read by the interface (survey brief B1, 2026-12-08)
 axi	0x2404c900	0x2404c940	CPU log (ours; test builds)	read: src/cm7_cpu.c struct cpulog_acc (48 bytes)	audio-side running sums for the current second (survey brief B1); moved up 0x200 on 1.5.5, whose stack starts at 0x2404b7b0

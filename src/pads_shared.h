@@ -59,7 +59,8 @@
  *   PV_MSG_START  pad [3:0], Start [31:4]: the first frame of the part that plays (P2 (b))
  *   PV_MSG_LEN    pad [3:0], Length [31:4] in frames; 0: to the end of the file
  *   PV_MSG_FADE   pad [3:0], Fade In [13:4], Fade Out [23:14], each 0-1000 (the blackbox's Attack and Release value)
- * PV_MSG_PLAY bit 6 with a stop: a fast cut (5 ms), not Fade Out (STOP; the blackbox fast cut). */
+ * PV_MSG_PLAY bit 6 with a stop: STOP while the transport is stopped: a fast cut (5 ms), not Fade Out, and the pad waits
+ * for PLAY (2026-12-19). */
 #define PV_MSG_START 0x1d9u
 #define PV_MSG_LEN 0x1dau
 #define PV_MSG_FADE 0x1dbu

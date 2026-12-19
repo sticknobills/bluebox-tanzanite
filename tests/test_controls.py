@@ -186,7 +186,7 @@ for mode,title in [(0,b'Warp'),(1,b'Granulr'),(2,b'Tape'),(3,b'Ducked'),(4,b'Rev
  check(bytes(u.mem_read(LABEL+0x31,32)).split(b'\0')[0]==title,'native FX1 title call displays '+title.decode())
 # Execute the full native Tools constructor and header layout, rather than
 # only the setter: the existing middle field must remain visible and disjoint.
-import re;LABEL_TEXT=re.search(r'#define BUILD_LABEL "([^"]*)"',(ROOT/'src/build_label.h').read_text()).group(1).encode()
+LABEL_TEXT=(ROOT/'build/label.txt').read_text().strip().encode()
 TOOLS=0xc0140000;call(u,0x8131b44,TOOLS)
 def tools_text(offset):return bytes(u.mem_read(TOOLS+offset+0x65,32)).split(b'\0')[0]
 check(tools_text(0x34)==b'1.5.5','full Tools constructor retains the official version in the right field')

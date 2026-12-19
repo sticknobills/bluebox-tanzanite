@@ -2,7 +2,7 @@
 
 **Firmware for the 1010music bluebox desktop mixer-recorder that turns it into a performance-oriented sampling loopstation.**
 
-`0.1.0-alpha.2` · for bluebox desktop firmware 1.5.5
+`0.1.0-alpha.3` · for bluebox desktop firmware 1.5.5
 
 Tanzanite adds a blackbox-style 16-pad clip launcher, Octatrack-style crossfader scenes, and a reworked file browser. Features in development include a DAW-style arranger, new effects, and more.
 
@@ -25,9 +25,11 @@ Tanzanite adds a blackbox-style 16-pad clip launcher, Octatrack-style crossfader
 * Each track plays either its recordings on the Edit page or its pads; one button returns tracks to the Edit page.
 * A file browser with subfolders, Copy and Paste, Rename, Delete, improved keyboard and preview on the CUE/Phones output.
 * Quick Load provides easy access to the file browser directly from Pads view.
+* Samples remember their settings: Save stores the loop, sync, fades, Start and Length in the WAV file (new).
+* STOP makes playing pads wait for the next PLAY (new).
 * Pads are saved with the project.
 
-**Crossfader scenes** (new)
+**Crossfader scenes**
 
 * Load a scene to either the A or B positions.
 * On the mixer, EQ and effects page, hold A or B and turn a control to lock it to that value.
@@ -47,8 +49,9 @@ Tanzanite adds a blackbox-style 16-pad clip launcher, Octatrack-style crossfader
 
 **MIDI**
 
-* Play, record and clear pads from notes, or learn any pad and its level to a controller (new).
-* Pickup: a controller moves a control only once it reaches its value (new).
+* Play, record and clear pads from notes, or learn any pad and its level to a controller.
+* Pickup: a controller moves a control only once it reaches its value.
+* PROJ, B shows the tempo of incoming MIDI clock (new).
 * Bank Select loads projects; mapped controllers stay in sync. (from Cobalt by sbsmnt)
 * MIDI Out thru and a choice of clock source. (from Cobalt by sbsmnt)
 
@@ -62,19 +65,19 @@ Full guide: [MANUAL](MANUAL.md). Changes per release: [CHANGELOG](CHANGELOG.md).
 4. Select **Verify and prepare download**.
 5. Keep a copy of the official file, and back up your SD card. Copy the new BLUEBOX.BIN to the root of the card.
 6. Hold **A** while you switch the bluebox on, and release it at "Bluebox Installer".
-7. Open TOOLS: the middle of the header reads **Tanz a2**.
+7. Open TOOLS: the middle of the header reads **Tanz a3**.
 
 **To go back:** install the official 1.5.5 file the same way.
 
 ## Status
 
-This is an alpha. Features are complete enough to play, and some rough edges remain. Known issues are listed in the [CHANGELOG](CHANGELOG.md).
+This is an alpha. Features are complete enough to play, and some rough edges remain.
 
 ## Alpha testing
 
 Tanzanite is in alpha as of December 2026. Alpha testers are welcome to play with it, push it to its limits and report what breaks.
 
-* **Report a problem** in [GitHub Issues](https://github.com/sticknobills/bluebox-tanzanite/issues). Mention the version visible in the TOOLS header (for example Tanz a2), what you pressed, what you expected and what happened. A project or file that shows the problem helps most.
+* **Report a problem** in [GitHub Issues](https://github.com/sticknobills/bluebox-tanzanite/issues). Mention the version visible in the TOOLS header (for example Tanz a3), what you pressed, what you expected and what happened. A project or file that shows the problem helps most.
 * **Ideas and requests** are welcome in Issues too.
 * Back up your SD card before every install, and keep the official 1.5.5 firmware.
 

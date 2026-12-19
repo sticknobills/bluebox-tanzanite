@@ -14,8 +14,8 @@
  * grid point come from the stock Transport::SamplesUntil, so the grid follows tempo changes and MIDI clock. A
  * start lands on its sample inside the block; a stop begins its 5 ms fade at the block holding the grid point.
  * Transport stopped: a quantized start waits (queued) and is timed at PLAY; quantize None starts at once. When
- * the transport stops, every pad is cut with its 5 ms fade, also pads waiting to start or stop, and nothing
- * stays queued (as the blackbox STOP: Pads view - blackbox behaviour spec, Answers; 2026-11-19).
+ * the transport stops, every pad is cut with its 5 ms fade; those that played or waited to start wait for the next PLAY
+ * (pad_wait; 2026-12-19).
  *
  * Tracks. Several pads may play on one track (Excl Group decides which stop each other). Starting a pad puts its track on pads: its takes are no longer read from the card (the stock player
  * still runs, so it keeps its place, but its reads return silence without asking the card), and the track
@@ -360,6 +360,19 @@ static void stop_soft(volatile struct pv_state7 *s, unsigned i) {
     x->edx = 1.0f / (256.0f + cube_frames(x->fout, 38.0f));
 }
 static void stop_hard(volatile struct pv_state7 *s, unsigned i) { stop_now(&s->pad[i]); s->ext[i].soft = 0; }
+/* STOP (2026-12-19; until then every pad was cut and nothing stayed queued, as the blackbox): a playing pad stops
+ * with the fast cut and waits to start, from its Start, at the next PLAY; one already waiting keeps waiting. Only a tap
+ * on the pad ends that. A pad waiting to stop stops. Of an Excl Group, the pad tapped last waits, not the one it was about
+ * to replace. */
+__attribute__((noinline)) static void pad_wait(volatile struct pv_state7 *s, unsigned i) {
+    volatile struct pv_pad7 *p = &s->pad[i];
+    unsigned w = p->pend != 2u && (p->want || p->pend);
+    if (p->want && p->excl)
+        for (unsigned j = 0; j < PV_PADS; j++)
+            if (j != i && s->pad[j].excl == p->excl && !s->pad[j].want && s->pad[j].pend) w = 0;
+    stop_hard(s, i);
+    p->pend = (uint8_t)w;
+}
 /* The fade's gain for n frames into e; 1 when the fade is done (E_OUT: the pad is silent). */
 static int fade_run(volatile struct pv_ext7 *x, float *e, uint32_t n) {
     float v = x->env, ex = x->ex, dx = x->edx;
@@ -459,7 +472,7 @@ __attribute__((noinline, section(".cave2"))) static void rejoin_now(volatile str
     for (unsigned k = 0; k < PV_TRACKS; k++) {
         if (!s->tr[k].on_pads) continue;
         int busy = 0;
-        for (unsigned i = 0; i < PV_PADS; i++) if (s->pad[i].track == k && s->pad[i].want) busy = 1;
+        for (unsigned i = 0; i < PV_PADS; i++) if (s->pad[i].track == k && (s->pad[i].want || s->pad[i].pend)) busy = 1;
         if (!busy) { s->tr[k].on_pads = 0; s->tr[k].warm = 0; }
     }
     s->rejoin_pending = 0;
@@ -615,7 +628,9 @@ static void read_messages(volatile struct pv_state7 *s, uint8_t *args, uint8_t *
             else if (v & 16u) {
                 s->last_play[pi] = s->seq;
                 if (serial != p->serial) { p->serial = serial; start_request(s, pi, t); }
-            } else if (v & 64u) stop_hard(s, pi);             /* STOP: the fast cut, not Fade Out (phase 4) */
+            } else if (v & 64u) { if (!(t && t[T_PLAYING])) pad_wait(s, pi); }   /* STOP with the transport stopped:
+                                                                 a pad that plays there (Quantize None); running, the
+                                                                 transport's stop does it */
             else stop_request(s, pi, t);
         } else if (ev.id == PV_MSG_REC) {
             volatile struct pv_rec7 *r = &s->rec[pi];
@@ -672,8 +687,8 @@ static void read_messages(volatile struct pv_state7 *s, uint8_t *args, uint8_t *
 static void block_begin(volatile struct pv_state7 *s, uint8_t *args) {
     uint8_t *t = *(uint8_t **)args;                          /* BlamArgs +0: the transport */
     int playing = t && t[T_PLAYING];
-    if (!playing && s->was_playing) {                         /* STOP: every pad cut, nothing stays queued */
-        for (unsigned i = 0; i < PV_PADS; i++) stop_hard(s, i);
+    if (!playing && s->was_playing) {                         /* STOP, or a MIDI Stop */
+        for (unsigned i = 0; i < PV_PADS; i++) pad_wait(s, i);
         if (s->rejoin_pending) rejoin_now(s);
     }
     int stopped_now = !playing && s->was_playing;

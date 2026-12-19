@@ -2,6 +2,29 @@
 
 All notable changes to Tanzanite. Format: [Keep a Changelog](https://keepachangelog.com/); versions: [Semantic Versioning](https://semver.org/).
 
+## [0.1.0-alpha.3] — 2026-12-19
+
+For bluebox desktop firmware **1.5.5**.
+
+### Added
+
+* **Samples remember their settings.** Save, Save As, Trim and Normalize store the pad's Loop Mode, Quant Size, Sync, Beat Count, fades, Start and Length in the WAV file. Loading that file into any pad brings them back. Level, Launch Mode, Track, Excl Group and Rec Mon stay the pad's own.
+* **The tempo of incoming MIDI clock** shows as BPM in PROJ, B, with one decimal.
+
+### Changed
+
+* **STOP no longer clears the pads.** Playing pads stop and wait (white outline), and start from their beginning at the next PLAY. Tap a waiting pad to turn it off. A MIDI Stop does the same.
+* File actions (Paste, Save, Trim, Normalize) and the waveform picture are much faster.
+* A failed file action shows an error number.
+
+### Fixed
+
+* File actions often failed with "File action failed". They now use the card more safely, and try again after a card error.
+* After a card error, a pad could play only its first seconds and then stay silent until a restart. The pad now opens its file again by itself.
+* A card error at the wrong moment of Save, Trim or Normalize could lose the file.
+* A Beat Count saved in a file was not read back when the file was loaded.
+
+
 ## [0.1.0-alpha.2] — 2026-12-17
 
 For bluebox desktop firmware **1.5.5**. The 1.5.2 file is no longer accepted.
